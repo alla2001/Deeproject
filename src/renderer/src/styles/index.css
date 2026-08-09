@@ -830,12 +830,19 @@ kbd {
 
 /* ---------- terminal panel ---------- */
 
+/*
+  A column, not a stack of overlays. The toolbar and the resource strip are
+  real rows with real height, so neither can sit on top of the output -- the
+  stats used to cover the last line written, which is the one being read.
+*/
 .term-panel {
   position: relative;
   height: 100%;
   width: 100%;
   overflow: hidden;
   background: var(--bg);
+  display: flex;
+  flex-direction: column;
 }
 
 .term-panel--missing {
@@ -862,8 +869,10 @@ kbd {
 }
 
 .term-host-wrap {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  flex: 1;
+  /* Without this a flex child refuses to shrink below its content. */
+  min-height: 0;
   padding: 6px 4px 4px 8px;
   z-index: 1;
 }
@@ -940,29 +949,34 @@ kbd {
   Terminal overlay controls. Kept faint until the panel is under the pointer:
   they sit on top of the scrollback, and output is what the panel is for.
 */
-.term-tools {
-  position: absolute;
-  top: 8px;
-  right: 16px;
-  z-index: 4;
+/*
+  The project’s tools, in the panel where the work is. A strip under the tab
+  rather than a floating button: these are five actions, not one, and anything
+  hovering over the output eventually covers the line being read.
+*/
+.term-toolbar {
   display: flex;
-  gap: 4px;
-  opacity: 0.55;
-  transition: opacity 120ms ease;
+  align-items: center;
+  gap: 1px;
+  flex-shrink: 0;
+  padding: 4px 6px;
+  z-index: 4;
+  background: color-mix(in srgb, var(--bg-1) 82%, transparent);
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.term-panel:hover .term-tools,
-.term-tools:focus-within {
-  opacity: 1;
+/* Pushes the attach button to the far end, away from the panel shortcuts. */
+.term-toolbar-spacer {
+  flex: 1;
 }
 
 .term-tool {
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--bg-2) 88%, transparent);
-  border: 1px solid var(--line);
-  font-size: 13px;
+  width: 24px;
+  height: 22px;
+  border-radius: 5px;
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 12px;
   line-height: 1;
 }
 
@@ -1452,20 +1466,24 @@ kbd {
 /* ---------- terminal stats strip ---------- */
 
 .term-stats {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
   z-index: 3;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding: 2px 10px;
-  font-size: 10.5px;
+  flex-shrink: 0;
+  padding: 4px 10px;
+  font-size: 11px;
   color: var(--text-faint);
-  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 88%, transparent), transparent);
-  pointer-events: none;
+  background: color-mix(in srgb, var(--bg-1) 82%, transparent);
+  border-top: 1px solid var(--line-soft);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Uptime sits at the far end, away from the numbers that change together. */
+.term-stat--right {
+  margin-left: auto;
 }
 
 .term-stat b {

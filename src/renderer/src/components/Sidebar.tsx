@@ -64,6 +64,12 @@ function TerminalRow({
   const preset = useStore((s) => s.presets.find((p) => p.id === term.presetId))
   const setModal = useStore((s) => s.setModal)
   const openMenu = useMenu((s) => s.open)
+  // For the project actions on this row's menu.
+  const project = useStore((s) => s.projects.find((p) => p.id === term.projectId))
+  const rojoState = useStore((s) => s.rojoStates[term.projectId])
+  const rojoStatus = rojoState?.status ?? 'stopped'
+  const rojoRunning = rojoStatus === 'running' || rojoStatus === 'starting'
+  const rojoPort = rojoState?.port ?? project?.rojo.port ?? ''
 
   // Terminals default to the project's name, which reads as a duplicate of the
   // header they sit under. Show what the terminal actually runs instead, unless
@@ -79,6 +85,25 @@ function TerminalRow({
     {
       label: term.paused ? 'Resume' : 'Pause (free its resources)',
       onClick: () => void togglePause(term.id)
+    },
+    // The project's own actions, reachable from the terminal you are working
+    // in. Which project a terminal belongs to is the whole reason it is here,
+    // so its server and its panels belong on this menu too.
+    { separator: true },
+    {
+      label: rojoRunning ? `Stop Rojo (:${rojoPort})` : `Start Rojo (:${rojoPort})`,
+      hint: project?.name,
+      onClick: () => void toggleRojo(term.projectId)
+    },
+    { label: 'Rojo output', onClick: () => openRojoPanel(term.projectId) },
+    { label: 'Open in Roblox Studio', onClick: () => void openInStudio(term.projectId) },
+    { separator: true },
+    { label: 'Browse files', onClick: () => openFilesPanel(term.projectId) },
+    { label: 'Tasks (Notion)', onClick: () => openNotionPanel(term.projectId) },
+    { label: 'Bug reports (Discord)', onClick: () => openDiscordPanel(term.projectId) },
+    {
+      label: 'Configure project…',
+      onClick: () => setModal({ kind: 'project', projectId: term.projectId })
     },
     { separator: true },
     { label: 'Close terminal', onClick: () => void closeTerminal(term.id), danger: true }

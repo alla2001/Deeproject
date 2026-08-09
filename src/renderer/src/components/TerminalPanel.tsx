@@ -11,7 +11,17 @@ import {
   safeFit,
   syncFromMain
 } from '../lib/terminals'
-import { restartTerminal, resumeTerminal, startTerminal } from '../lib/actions'
+import {
+  openDiscordPanel,
+  openFilesPanel,
+  openInStudio,
+  openNotionPanel,
+  openRojoPanel,
+  restartTerminal,
+  resumeTerminal,
+  startTerminal,
+  toggleRojo
+} from '../lib/actions'
 
 export interface TerminalPanelParams extends Record<string, unknown> {
   terminalId: string
@@ -23,6 +33,11 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
   const settings = useStore((s) => s.settings)
   const status = useStore((s) => s.statuses[id] ?? 'stopped')
   const stats = useStore((s) => s.stats[id])
+  // The project this terminal belongs to, so its tools are reachable from here
+  // rather than only from the sidebar.
+  const projectId = term?.projectId
+  const rojoState = useStore((s) => (projectId ? s.rojoStates[projectId] : undefined))
+  const project = useStore((s) => s.projects.find((p) => p.id === projectId))
   const hostRef = useRef<HTMLDivElement>(null)
   const [findOpen, setFindOpen] = useState(false)
   const [findValue, setFindValue] = useState('')
@@ -161,6 +176,10 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
   const bgOpacity = term.backgroundImage ? term.backgroundOpacity : settings.defaultBackgroundOpacity
   const bgBlur = term.backgroundImage ? term.backgroundBlur : settings.defaultBackgroundBlur
 
+  const rojoStatus = rojoState?.status ?? 'stopped'
+  const rojoRunning = rojoStatus === 'running' || rojoStatus === 'starting'
+  const rojoPort = rojoState?.port ?? project?.rojo.port ?? ''
+
   /**
    * Hand files to whatever is running here by typing their paths. A PTY carries
    * bytes rather than attachments, and every CLI that takes a file takes a path
@@ -214,17 +233,49 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
         />
       )}
       <div className="term-accent-edge" />
-      <div className="term-host-wrap" ref={hostRef} />
 
-      {dropActive && (
-        <div className="term-drop">
-          <span>Drop to paste the file path</span>
-        </div>
-      )}
+      {/*
+        The project's own tools, where the work is. Reaching the sidebar to
+        start Rojo for the project you are already typing in is a detour, and
+        with several terminals open the right row is not always in view.
+      */}
+      {projectId && (
+        <div className="term-toolbar">
+          <button className="tool" onClick={() => openFilesPanel(projectId)}>
+            Files
+          </button>
+          <button className="tool" onClick={() => openNotionPanel(projectId)}>
+            Tasks
+          </button>
+          <button className="tool" onClick={() => openDiscordPanel(projectId)}>
+            Reports
+          </button>
+          <button
+            className={`tool${rojoRunning ? ' tool--on' : ''}${rojoStatus === 'error' ? ' tool--bad' : ''}`}
+            title={
+              rojoStatus === 'error'
+                ? (rojoState?.message ?? 'Rojo failed — right-click for the log')
+                : `${rojoRunning ? 'Stop' : 'Start'} the Rojo server on port ${rojoPort}\nRight-click for output`
+            }
+            onClick={() => void toggleRojo(projectId)}
+            onContextMenu={(e) => {
+              e.preventDefault()
+              openRojoPanel(projectId)
+            }}
+          >
+            {rojoRunning && <span className="tool-dot" />}
+            {rojoRunning ? `Rojo :${rojoPort}` : 'Rojo'}
+          </button>
+          <button
+            className="tool"
+            title="Open this project in Roblox Studio"
+            onClick={() => void openInStudio(projectId)}
+          >
+            Studio
+          </button>
 
-      {/* Hidden while the find bar is up, which claims the same corner. */}
-      {!findOpen && (
-        <div className="term-tools">
+          <span className="term-toolbar-spacer" />
+
           <button
             className="term-tool"
             onClick={() => void pickAndAttach()}
@@ -237,6 +288,14 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
           >
             📎
           </button>
+        </div>
+      )}
+
+      <div className="term-host-wrap" ref={hostRef} />
+
+      {dropActive && (
+        <div className="term-drop">
+          <span>Drop to paste the file path</span>
         </div>
       )}
 
@@ -275,20 +334,39 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
         </div>
       )}
 
-      {status === 'running' && settings.statsIntervalMs > 0 && (
+      {/*
+        A row of its own rather than a strip floating over the output. It used
+        to sit on top of the last line written, which is exactly the line you
+        are reading, and faded into it besides.
+
+        Kept in the layout whenever the monitor is on, showing dashes when there
+        are no numbers yet: a row that appears and disappears resizes the
+        terminal under it every time a process starts or stops.
+      */}
+      {settings.statsIntervalMs > 0 && (
         <div className="term-stats" title="Resource use across this terminal's whole process tree">
-          <span className="term-stat">
-            <b>{(stats?.cpu ?? 0).toFixed(1)}%</b> cpu
-          </span>
-          <span className="term-stat">
-            <b>{formatBytes(stats?.memory ?? 0)}</b> ram
-          </span>
-          <span className="term-stat">
-            <b>{stats?.processes ?? 0}</b> proc
-          </span>
-          {stats?.topProcess && <span className="term-stat term-stat--name">{stats.topProcess}</span>}
-          {stats?.pid && <span className="term-stat">pid {stats.pid}</span>}
-          <span className="term-stat">{formatUptime(stats?.uptimeMs ?? 0)}</span>
+          {status === 'running' ? (
+            <>
+              <span className="term-stat">
+                <b>{(stats?.cpu ?? 0).toFixed(1)}%</b> cpu
+              </span>
+              <span className="term-stat">
+                <b>{formatBytes(stats?.memory ?? 0)}</b> ram
+              </span>
+              <span className="term-stat">
+                <b>{stats?.processes ?? 0}</b> proc
+              </span>
+              {stats?.topProcess && (
+                <span className="term-stat term-stat--name">{stats.topProcess}</span>
+              )}
+              {stats?.pid && <span className="term-stat">pid {stats.pid}</span>}
+              <span className="term-stat term-stat--right">
+                {formatUptime(stats?.uptimeMs ?? 0)}
+              </span>
+            </>
+          ) : (
+            <span className="term-stat">— not running</span>
+          )}
         </div>
       )}
     </div>

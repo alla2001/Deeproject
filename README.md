@@ -192,10 +192,20 @@ Files open as Monaco editor tabs with syntax highlighting (Luau included),
 `Ctrl+S` to save, a dirty marker on the tab, and Revert. Saving checks the file's
 mtime first and asks before overwriting an edit made outside the app.
 
+**Its project, from the terminal.** A strip under each terminal's tab carries
+that project's tools — **Files**, **Tasks**, **Reports**, **Rojo** (click to
+start or stop, right-click for its output) and **Studio** — plus 📎 at the far
+end. Going back to the sidebar to start the Rojo server for the project you are
+already typing in is a detour, and with a grid of terminals open the right
+sidebar row is not always in view. The same actions are on a terminal row's
+right-click menu.
+
 **Resource monitor.** Each running terminal shows CPU, memory, process count and
-uptime for its whole process tree, in a strip along the bottom of the terminal
-and compactly in the sidebar. Sampling interval is configurable in Settings, or
-0 to turn it off.
+uptime for its whole process tree, on a row of its own along the bottom, and
+compactly in the sidebar. The row stays in the layout while the monitor is on
+even when nothing is running, so starting a process doesn't resize the terminal
+under it. Sampling interval is configurable in Settings, or 0 to turn it off —
+which also reclaims the row.
 
 **Which terminal wants you.** Running several Claude sessions at once means most
 of them are unattended most of the time, and the only way to notice one had

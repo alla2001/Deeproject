@@ -257,7 +257,8 @@ kbd {
 .project-list {
   flex: 1;
   overflow-y: auto;
-  padding: 6px 0;
+  /* One inset for everything, so open and closed projects share a left edge. */
+  padding: 6px;
 }
 
 .sidebar-empty {
@@ -303,9 +304,31 @@ kbd {
 
 /* ---------- projects ---------- */
 
+/*
+  Each project is a block, and blocks need air between them. Without it the
+  header, its shortcuts and its terminals all run into the next project as one
+  undifferentiated stack of tinted bands, which is what makes a dense sidebar
+  unreadable rather than merely full.
+*/
 .project {
   border-top: 2px solid transparent;
   border-bottom: 2px solid transparent;
+  margin-bottom: 2px;
+}
+
+/*
+  An expanded project is a container holding three different kinds of thing, so
+  it gets one background of its own. That is what ties the header, the shortcuts
+  and the terminals together — and, more usefully, separates them from the next
+  project without needing a rule between every row.
+*/
+.project--open {
+  margin: 6px 0 10px;
+  border-radius: 8px;
+  /* Raised just enough to read as a surface against the sidebar behind it. */
+  background: color-mix(in srgb, var(--bg-2) 60%, transparent);
+  box-shadow: inset 0 0 0 1px var(--line-soft);
+  overflow: hidden;
 }
 
 .project--drop-top {
@@ -320,7 +343,8 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 6px 4px;
+  padding: 7px 8px 7px 6px;
+  border-radius: 6px;
   cursor: pointer;
   position: relative;
   user-select: none;
@@ -334,9 +358,15 @@ kbd {
   background: var(--bg-2);
 }
 
-/* An expanded project reads as a container, not another list item. */
+/*
+  The header is the lid of the container. It carries the accent, so nothing
+  below it has to — one tinted band per project instead of three.
+*/
 .project--open > .project-row {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  /* The card clips the corners; a second radius here would show through it. */
+  border-radius: 0;
 }
 
 .project-row::before {
@@ -424,22 +454,32 @@ kbd {
 }
 
 /* Labelled tools, shown only while the project is expanded. */
+/*
+  Shortcuts to panels, not content — so they sit at the bottom of the reading
+  order. Six filled pills competed with the project name for attention while
+  being the least urgent thing in the group; plain words that light up on hover
+  stay findable without taking the eye first.
+
+  They wrap rather than scroll or clip. A shortcut you cannot see is worse than
+  a row two lines tall, and as plain text a second line is barely there —
+  unlike the two rows of pills this replaced.
+*/
 .project-tools {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px 6px 5px 22px;
+  gap: 1px;
+  padding: 6px 6px 6px 20px;
 }
 
 .tool {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  padding: 3px 7px;
   border-radius: 5px;
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--text-faint);
-  background: var(--bg-2);
+  background: transparent;
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -447,36 +487,43 @@ kbd {
 .tool:hover {
   color: var(--text);
   background: var(--bg-3);
-  border-color: var(--line);
 }
 
+/* Rojo is the one that carries state, so it is the one allowed to hold colour. */
 .tool--on {
   color: var(--ok);
-  background: color-mix(in srgb, var(--ok) 12%, var(--bg-2));
-  border-color: color-mix(in srgb, var(--ok) 38%, transparent);
+}
+
+.tool--on:hover {
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg-3));
 }
 
 .tool--bad {
   color: var(--bad);
-  background: color-mix(in srgb, var(--bad) 12%, var(--bg-2));
-  border-color: color-mix(in srgb, var(--bad) 38%, transparent);
 }
 
-.tool-icon {
-  font-size: 11px;
-  line-height: 1;
+.tool--bad:hover {
+  background: color-mix(in srgb, var(--bad) 16%, var(--bg-3));
+}
+
+.tool-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
 }
 
 .project-terminals {
   position: relative;
-  padding-bottom: 4px;
+  padding-bottom: 6px;
 }
 
 /* Tree guide tying the terminals to their project header. */
 .project-terminals::before {
   content: '';
   position: absolute;
-  left: 16px;
+  left: 15px;
   top: 0;
   bottom: 6px;
   width: 1px;
@@ -488,7 +535,7 @@ kbd {
   align-items: center;
   gap: 6px;
   /* Indented well past the project name so the nesting is unmistakable. */
-  padding: 4px 8px 4px 34px;
+  padding: 6px 8px 6px 32px;
   cursor: pointer;
   position: relative;
   font-size: 12px;
@@ -500,9 +547,9 @@ kbd {
 .term-row::after {
   content: '';
   position: absolute;
-  left: 17px;
+  left: 16px;
   top: 50%;
-  width: 9px;
+  width: 8px;
   height: 1px;
   background: var(--line);
 }
@@ -594,13 +641,16 @@ kbd {
 }
 
 /*
-  A terminal that has finished or stopped to ask something. This is the one
-  thing in the sidebar worth interrupting a glance for, so it gets the accent
-  bar and full-strength text that nothing else at rest has.
+  A terminal that has finished or stopped to ask something.
+
+  The badge and the bar carry this, not a filled row. Leaving several sessions
+  idle is normal, and a full-width tint on each one turns the whole sidebar
+  amber — at which point it has stopped meaning "look here" and started meaning
+  nothing at all.
 */
 .term-row--wants {
   color: var(--text);
-  background: color-mix(in srgb, var(--warn) 9%, transparent);
+  background: color-mix(in srgb, var(--warn) 4%, transparent);
 }
 
 .term-row--wants::before {

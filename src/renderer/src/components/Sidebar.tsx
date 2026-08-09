@@ -278,7 +278,8 @@ function ProjectGroup({
             rojo !
           </span>
         )}
-        <span className="project-count">{terminals.length || ''}</span>
+        {/* Only worth saying while the terminals themselves are out of sight. */}
+        {collapsed && <span className="project-count">{terminals.length || ''}</span>}
 
         {/* Two controls only: start the usual thing, or open everything else. */}
         <span className="project-actions" onClick={(e) => e.stopPropagation()}>
@@ -312,19 +313,25 @@ function ProjectGroup({
       </div>
 
       {!collapsed && (
+        /*
+          Words alone. Six emoji at this size read as texture rather than icons,
+          and they were the loudest thing under the project name while being the
+          least important — these are shortcuts to panels, not the content. Only
+          Rojo keeps a mark, because whether the server is up is real state.
+        */
         <div className="project-tools" onClick={(e) => e.stopPropagation()}>
           <button className="tool" onClick={() => openFilesPanel(project.id)}>
-            <span className="tool-icon">📂</span>Files
+            Files
           </button>
           <button className="tool" onClick={() => openNotionPanel(project.id)}>
-            <span className="tool-icon">✅</span>Tasks
+            Tasks
           </button>
           <button
             className="tool"
             title="Bug reports from this project's Discord forum"
             onClick={() => openDiscordPanel(project.id)}
           >
-            <span className="tool-icon">🐛</span>Reports
+            Reports
           </button>
           <button
             className={`tool${rojoRunning ? ' tool--on' : ''}${rojoStatus === 'error' ? ' tool--bad' : ''}`}
@@ -339,7 +346,7 @@ function ProjectGroup({
               openRojoPanel(project.id)
             }}
           >
-            <span className="tool-icon">🧩</span>
+            {rojoRunning && <span className="tool-dot" />}
             {rojoRunning ? `Rojo :${rojoPort}` : 'Rojo'}
           </button>
           <button
@@ -347,15 +354,13 @@ function ProjectGroup({
             title="Open this project in Roblox Studio"
             onClick={() => void openInStudio(project.id)}
           >
-            <span className="tool-icon">🎮</span>Studio
+            Studio
           </button>
-          <button
-            className="tool"
-            title="Configure this project — look, Rojo, Roblox and tasks"
-            onClick={() => setModal({ kind: 'project', projectId: project.id })}
-          >
-            <span className="tool-icon">⚙</span>Config
-          </button>
+          {/*
+            No Config here. It is the ⚙ on the row above and an entry in the
+            right-click menu, and a sixth shortcut was the one that pushed this
+            row past the width of a normal sidebar.
+          */}
         </div>
       )}
 

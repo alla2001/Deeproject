@@ -152,6 +152,14 @@ export function getOrCreate(config: TerminalConfig, settings: AppSettings): Term
     if (isAppShortcut(e)) return false
 
     const s = useStore.getState().settings
+    /*
+      Returning false only tells xterm to keep its hands off the key — it bails
+      out of `_keyDown` before reaching the call that would preventDefault, so
+      the browser still performs the key's own default action. For Ctrl+V that
+      default is a real paste event, which xterm also listens for and writes
+      into the PTY: the clipboard arrived twice, once from here and once from
+      the browser. Anything handled here has to be cancelled here.
+    */
     // Ctrl+C copies only when there is a selection; otherwise it must reach the
     // shell as an interrupt.
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'c') {
@@ -159,11 +167,14 @@ export function getOrCreate(config: TerminalConfig, settings: AppSettings): Term
       if (sel) {
         void window.api.sys.writeClipboard(sel)
         term.clearSelection()
+        // The native copy would run afterwards over an empty DOM selection.
+        e.preventDefault()
         return false
       }
       return true
     }
     if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'v') {
+      e.preventDefault()
       void pasteInto(config.id)
       return false
     }

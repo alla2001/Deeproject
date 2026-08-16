@@ -338,6 +338,35 @@ restating the whole set, so tagging something `fixed` cannot quietly drop the
 an unrecognised one fails the whole call, rather than applying the half that
 matched.
 
+**Triage, standing.** A project can watch its own forum. When a report appears,
+Deeproject runs one non-interactive Claude in that project's folder with these
+tools attached: it reads the report in full, searches the code for what would
+actually produce the described behaviour, and files a task carrying a diagnosis,
+the files and lines it found, a repro and a suggested change — with Status,
+Priority and Type set from the board's own options. A notification says there is
+something to read. A player's report is usually one vague sentence, and the hour
+between that and something actionable is the same shape every time; it is also
+the work that piles up while you are shipping. Turn it on per project under
+*Configure project → Triage*, where the prompt is editable, because the prompt
+is the behaviour.
+
+Three things keep it from being a liability. **Draft mode is the default**: the
+run is served a tool set with the Discord write tools removed, and refused if it
+calls them anyway, so it can read the forum and write to the board and nothing
+else. Filing a task is something you review before anyone else sees it; replying
+to the person who reported the bug is not, and is not something to hand to a
+timer. **A report is claimed before its run starts**, so a crash cannot come
+back and file the same task forty times. And **turning it on adopts what is
+already there** rather than triaging the whole back catalogue at once — only
+what arrives afterwards is new. There is a *Triage* button on each report too,
+for running one by hand.
+
+The command it runs is yours to set, and defaults to
+`claude -p --dangerously-skip-permissions`: non-interactive, because a run that
+stops to ask for approval while nobody is watching has done nothing, and free to
+read the repo. It can also edit files in that folder, so point it at a project
+whose history you can read.
+
 So you can ask it to read the critical bugs, dig into one, fix it, tick the task
 off and tag the report `fixed` without leaving the terminal — or hand it a bug
 you just hit and have it filed, classified and cross-referenced on the board.
@@ -463,6 +492,8 @@ node scripts/embed-smoke.cjs                            # list dockable windows
 node scripts/embed-attach-test.cjs <pid> "<title>"      # dock/capture/detach round trip
 node scripts/embed-escape-test.cjs <pid>                # an app that undocks itself is put back
 node scripts/attention-test.cjs                         # when a terminal counts as wanting you
+node_modules/electron/dist/electron.exe scripts/triage-test.cjs --user-data-dir=<dir>
+                                                        # draft mode really withholds the Discord tools
 powershell -File scripts/background-close-test.ps1 -ProfileDir <dir>
                                                         # closing the window keeps terminals alive
 powershell -File scripts/embed-geometry-watch.ps1 -TitleMatch "<title>"

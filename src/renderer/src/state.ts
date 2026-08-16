@@ -15,10 +15,12 @@ import type {
   ShellInfo,
   TerminalConfig,
   TerminalAttention,
-  TerminalStats
+  TerminalStats,
+  TriageConfig
 } from '@shared/types'
 import {
   DEFAULT_DISCORD,
+  DEFAULT_TRIAGE,
   DEFAULT_NOTION,
   DEFAULT_ROBLOX,
   DEFAULT_ROJO,
@@ -80,6 +82,7 @@ interface Store {
   updateRoblox(id: string, patch: Partial<RobloxConfig>): void
   updateNotion(id: string, patch: Partial<NotionConfig>): void
   updateDiscord(id: string, patch: Partial<DiscordConfig>): void
+  updateTriage(id: string, patch: Partial<TriageConfig>, immediate?: boolean): void
   removeProject(id: string): void
   moveProject(id: string, targetId: string, before: boolean): void
 
@@ -294,7 +297,8 @@ export const useStore = create<Store>((set, get) => ({
         rojo: { ...DEFAULT_ROJO, port },
         roblox: { ...DEFAULT_ROBLOX },
         notion: { ...DEFAULT_NOTION },
-        discord: { ...DEFAULT_DISCORD }
+        discord: { ...DEFAULT_DISCORD },
+        triage: { ...DEFAULT_TRIAGE, seen: [] }
       })
     })
     if (created.length) {
@@ -332,6 +336,15 @@ export const useStore = create<Store>((set, get) => ({
       )
     }))
     persist()
+  },
+
+  updateTriage(id, patch, immediate = true) {
+    set((s) => ({
+      projects: s.projects.map((p) =>
+        p.id === id ? { ...p, triage: { ...p.triage, ...patch } } : p
+      )
+    }))
+    persist(immediate)
   },
 
   updateDiscord(id, patch) {

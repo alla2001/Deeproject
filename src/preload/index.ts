@@ -24,6 +24,7 @@ import type {
   RojoState,
   ShellInfo,
   TerminalAttention,
+  TriageRun,
   TerminalStats
 } from '@shared/types'
 
@@ -240,6 +241,20 @@ const api = {
     /** The app refused to stay docked and has been handed back to the desktop. */
     onEscaped: (cb: (e: { hwnd: number; title: string }) => void): (() => void) =>
       on('embed:escaped', cb)
+  },
+  /** The standing agent that works new bug reports into tasks. */
+  triage: {
+    runs: (): Promise<TriageRun[]> => ipcRenderer.invoke('triage:runs'),
+    busy: (projectId: string): Promise<boolean> => ipcRenderer.invoke('triage:busy', projectId),
+    /** Triage one report now, rather than waiting for the next sweep. */
+    run: (
+      projectId: string,
+      reportId: string,
+      title: string
+    ): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('triage:run', projectId, reportId, title),
+    onUpdate: (cb: (runs: TriageRun[]) => void): (() => void) => on('triage:update', cb),
+    onReveal: (cb: (projectId: string) => void): (() => void) => on('triage:reveal', cb)
   },
   dialog: {
     pickFolder: (): Promise<{ path: string; name: string }[]> =>

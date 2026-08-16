@@ -16,6 +16,7 @@ import { ptyManager } from './pty'
 import { rojoManager } from './rojo'
 import { statsMonitor } from './stats'
 import { startMcpServer, stopMcpServer } from './mcp'
+import { triageWatcher } from './triage'
 import { appIcon, createTray, destroyTray } from './tray'
 import { flushAll, initStore, loadState, loadWindow, saveWindow } from './store'
 
@@ -341,6 +342,8 @@ if (!gotLock) {
     // to show the app is running before the user finds out the hard way, and it
     // is the only route back to a window that has been put away.
     createTray({ open: () => revealWindow(), quit: () => beginQuit() })
+    // Standing agents only make sense once their tool server is up.
+    triageWatcher.start()
 
     // The only way out of a captured mouse. It has to be a system-wide hotkey:
     // while a game holds the pointer and the keyboard, nothing we render is
@@ -373,6 +376,7 @@ if (!gotLock) {
     globalShortcut.unregisterAll()
     // Belt and braces: the window's own close handler normally gets there first.
     embedManager.detachAll()
+    triageWatcher.stop()
     ptyManager.disposeAll()
     rojoManager.disposeAll()
     statsMonitor.dispose()

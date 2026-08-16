@@ -48,6 +48,8 @@ export interface Project {
   notion: NotionConfig
   /** Discord forum channel holding this project's bug reports. */
   discord: DiscordConfig
+  /** Standing agent that works new bug reports into tasks. */
+  triage: TriageConfig
 }
 
 export interface RojoConfig {
@@ -93,6 +95,48 @@ export interface DiscordConfig {
   channel: string | null
   /** Cached channel name for the panel header. */
   channelName: string | null
+}
+
+/**
+ * Standing instruction to look at incoming bug reports before you do.
+ *
+ * A player's report is usually low on signal — "the UI comes behind settings"
+ * — and turning that into something actionable means reading it properly and
+ * then searching the code that would produce it. That is work a session with
+ * the repo in front of it can do unattended, and it is the work that piles up.
+ */
+export interface TriageConfig {
+  enabled: boolean
+  /** Minutes between checks of the forum. */
+  intervalMinutes: number
+  /**
+   * Withhold the agent's ability to write to Discord, so a run can only file
+   * its findings on the board for you to read. Enforced by the tool server
+   * rather than asked for in the prompt.
+   */
+  draft: boolean
+  /** What the agent is asked to do. `{id}` is replaced with the report's id. */
+  prompt: string
+  /** The command that runs it. Must be a non-interactive Claude invocation. */
+  command: string
+  /** Reports already handled, so nothing is triaged twice. */
+  seen: string[]
+}
+
+export type TriageRunStatus = 'running' | 'done' | 'failed'
+
+/** One triage attempt against one report. */
+export interface TriageRun {
+  id: string
+  projectId: string
+  reportId: string
+  reportTitle: string
+  status: TriageRunStatus
+  startedAt: number
+  finishedAt: number | null
+  /** What the agent printed, trimmed to something a panel can hold. */
+  output: string
+  error: string | null
 }
 
 export interface DiscordTag {

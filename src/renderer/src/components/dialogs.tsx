@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { RobloxUploadResult } from '@shared/types'
+import { DEFAULT_TRIAGE_PROMPT } from '@shared/defaults'
 import { useStore } from '../state'
 import { BackgroundPicker, ColorPicker, EmojiPicker, Field, Modal } from './ui'
 import {
@@ -11,7 +12,7 @@ import {
   stopRojo
 } from '../lib/actions'
 
-type ProjectTab = 'look' | 'rojo' | 'roblox' | 'notion' | 'discord'
+type ProjectTab = 'look' | 'rojo' | 'roblox' | 'notion' | 'discord' | 'triage'
 
 export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element | null {
   const project = useStore((s) => s.projects.find((p) => p.id === projectId))
@@ -46,7 +47,8 @@ export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element
     { id: 'rojo', label: 'Rojo' },
     { id: 'roblox', label: 'Roblox' },
     { id: 'notion', label: 'Tasks' },
-    { id: 'discord', label: 'Reports' }
+    { id: 'discord', label: 'Reports' },
+    { id: 'triage', label: 'Triage' }
   ]
 
   return (
@@ -110,7 +112,127 @@ export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element
       {tab === 'roblox' && <RobloxSettings projectId={projectId} />}
       {tab === 'notion' && <NotionSettings projectId={projectId} />}
       {tab === 'discord' && <DiscordSettings projectId={projectId} />}
+      {tab === 'triage' && <TriageSettings projectId={projectId} />}
     </Modal>
+  )
+}
+
+/**
+ * The standing agent. Everything here decides what runs unattended in this
+ * project's folder, so the screen says plainly what each switch hands over.
+ */
+function TriageSettings({ projectId }: { projectId: string }): JSX.Element | null {
+  const project = useStore((s) => s.projects.find((p) => p.id === projectId))
+  const update = useStore((s) => s.updateTriage)
+  const notionSet = useStore((s) => s.notionTokenSet)
+  const discordSet = useStore((s) => s.discordTokenSet)
+  if (!project) return null
+
+  const t = project.triage
+  const missing: string[] = []
+  if (!discordSet || !project.discord.channel) missing.push('a linked Discord forum')
+  if (!notionSet || !project.notion.target) missing.push('a linked Notion board')
+
+  return (
+    <>
+      <h3 className="section">Triage new bug reports</h3>
+      <p className="muted">
+        When a report appears in this project&rsquo;s forum, Deeproject runs one non-interactive
+        Claude in <code>{project.path}</code> with this project&rsquo;s tools attached. It reads the
+        report, searches the code for what would cause it, and files a task with what it found. You
+        get a notification when there is something to read.
+      </p>
+
+      {missing.length > 0 && (
+        <p className="warn-note">
+          Needs {missing.join(' and ')} before it can do anything. Set those up on the Reports and
+          Tasks tabs.
+        </p>
+      )}
+
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={t.enabled}
+          disabled={missing.length > 0}
+          onChange={(e) => update(projectId, { enabled: e.target.checked })}
+        />
+        watch this forum and triage what arrives
+      </label>
+
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={t.draft}
+          onChange={(e) => update(projectId, { draft: e.target.checked })}
+        />
+        draft only — never write to Discord
+      </label>
+      <p className="muted">
+        With this on, the run is served a tool set with the Discord write tools removed: it can read
+        the forum and write to the board, and that is all. Filing a task is something you review
+        before anyone else sees it. Replying to the people who reported the bug is not, and it is
+        not a thing to hand to a timer. Turning it off lets the agent tag and reply on its own.
+      </p>
+
+      <Field label="Check every" hint={`${t.intervalMinutes} min`}>
+        <input
+          type="range"
+          min={5}
+          max={120}
+          step={5}
+          value={t.intervalMinutes}
+          onChange={(e) => update(projectId, { intervalMinutes: Number(e.target.value) }, false)}
+          onMouseUp={() => update(projectId, {}, true)}
+        />
+      </Field>
+
+      <Field label="Command">
+        <input
+          value={t.command}
+          spellCheck={false}
+          onChange={(e) => update(projectId, { command: e.target.value }, false)}
+          onBlur={() => update(projectId, {}, true)}
+        />
+      </Field>
+      <p className="muted">
+        Must be non-interactive — <code>-p</code> reads the prompt from stdin and prints the answer.
+        The permission flag is there because a run that stops to ask for approval while nobody is
+        watching has done nothing at all; the cost is that it can edit files in this folder, so
+        point it at a project whose history you can read.
+      </p>
+
+      <Field label="What to do" stacked>
+        <textarea
+          className="triage-prompt"
+          value={t.prompt}
+          spellCheck={false}
+          rows={14}
+          onChange={(e) => update(projectId, { prompt: e.target.value }, false)}
+          onBlur={() => update(projectId, {}, true)}
+        />
+      </Field>
+      <p className="muted">
+        <code>{'{id}'}</code> is replaced with the report&rsquo;s id. Worth reading before you turn
+        this on — it is the whole behaviour.
+      </p>
+
+      <div className="row">
+        <button
+          className="btn"
+          onClick={() => update(projectId, { prompt: DEFAULT_TRIAGE_PROMPT })}
+        >
+          Reset the prompt
+        </button>
+        <button
+          className="btn"
+          title="Forget which reports have been handled, so the next sweep adopts what is there now without triaging it"
+          onClick={() => update(projectId, { seen: [] })}
+        >
+          Forget history ({t.seen.length})
+        </button>
+      </div>
+    </>
   )
 }
 

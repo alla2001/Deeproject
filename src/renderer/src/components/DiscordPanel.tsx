@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { IDockviewPanelProps } from 'dockview'
-import type { DiscordBoard, DiscordDetail, DiscordPost } from '@shared/types'
+import type { DiscordBoard, DiscordDetail, DiscordPost, TriageRun } from '@shared/types'
 import { useStore } from '../state'
 import { useMenu, type MenuItem } from './ContextMenu'
 
@@ -36,6 +36,8 @@ function Post({
   onTags,
   onArchive,
   onToNotion,
+  onTriage,
+  triage,
   notionLinked
 }: {
   post: DiscordPost
@@ -43,6 +45,9 @@ function Post({
   onTags: (post: DiscordPost, tagIds: string[]) => void
   onArchive: (post: DiscordPost, archived: boolean) => void
   onToNotion: (post: DiscordPost) => void
+  onTriage: (post: DiscordPost) => void
+  /** The most recent triage of this report, if there has been one. */
+  triage: TriageRun | undefined
   notionLinked: boolean
 }): JSX.Element {
   const openMenu = useMenu((s) => s.open)
@@ -156,12 +161,25 @@ function Post({
         <span>💬 {post.messageCount}</span>
         <span>{relativeAge(post.createdAt)}</span>
         {post.archived && <span className="report-closed">closed</span>}
+        {triage && (
+          <span className={`report-triage report-triage--${triage.status}`} title={triage.error ?? triage.output}>
+            {triage.status === 'running' ? 'triaging…' : triage.status === 'done' ? 'triaged' : 'triage failed'}
+          </span>
+        )}
         <span className="spacer" />
         {notionLinked && (
           <button className="btn btn--tiny" onClick={() => onToNotion(post)} title="Add to the Notion board">
             → Notion
           </button>
         )}
+        <button
+          className="btn btn--tiny"
+          onClick={() => onTriage(post)}
+          disabled={triage?.status === 'running'}
+          title="Read this report and file what it finds on the board"
+        >
+          Triage
+        </button>
         <button className="btn btn--tiny" onClick={() => void toggle()}>
           {open ? 'Collapse' : 'Read'}
         </button>
@@ -181,6 +199,13 @@ export function DiscordPanel(props: IDockviewPanelProps<DiscordPanelParams>): JS
   const tokenSet = useStore((s) => s.discordTokenSet)
   const setModal = useStore((s) => s.setModal)
   const updateDiscord = useStore((s) => s.updateDiscord)
+  const [runs, setRuns] = useState<TriageRun[]>([])
+  // Newest first from main, so the first hit for a report is its latest run.
+  const triageByReport = useMemo(() => {
+    const map = new Map<string, TriageRun>()
+    for (const run of runs) if (!map.has(run.reportId)) map.set(run.reportId, run)
+    return map
+  }, [runs])
   const [board, setBoard] = useState<DiscordBoard | null>(null)
   const [busy, setBusy] = useState(false)
   const [query, setQuery] = useState('')
@@ -213,6 +238,13 @@ export function DiscordPanel(props: IDockviewPanelProps<DiscordPanelParams>): JS
   useEffect(() => {
     if (project) props.api.setTitle(`🐛 reports · ${project.name}`)
   }, [project?.name, props.api])
+
+  // Triage runs happen in the main process, on a timer or on demand, so the
+  // panel follows them rather than owning them.
+  useEffect(() => {
+    void window.api.triage.runs().then(setRuns)
+    return window.api.triage.onUpdate(setRuns)
+  }, [])
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
@@ -389,6 +421,8 @@ export function DiscordPanel(props: IDockviewPanelProps<DiscordPanelParams>): JS
               onTags={(p, t) => void setTags(p, t)}
               onArchive={(p, a) => void archive(p, a)}
               onToNotion={(p) => void toNotion(p)}
+              onTriage={(p) => void window.api.triage.run(projectId, p.id, p.title)}
+              triage={triageByReport.get(post.id)}
               notionLinked={Boolean(notionTarget)}
             />
           ))}

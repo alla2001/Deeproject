@@ -47,14 +47,17 @@ export function Modal({
 export function Field({
   label,
   hint,
+  stacked,
   children
 }: {
   label: string
   hint?: string
+  /** Put the control under the label rather than beside it, for tall inputs. */
+  stacked?: boolean
   children: ReactNode
 }): JSX.Element {
   return (
-    <label className="field">
+    <label className={`field${stacked ? ' field--stacked' : ''}`}>
       <span className="field-label">
         {label}
         {hint && <span className="field-hint">{hint}</span>}

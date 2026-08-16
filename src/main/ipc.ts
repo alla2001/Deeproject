@@ -19,10 +19,12 @@ import type {
   RobloxConfig,
   RobloxCreator,
   TerminalAttention,
-  TerminalStats
+  TerminalStats,
+  TriageRun
 } from '@shared/types'
 import { attentionWatcher } from './attention'
 import { updateTray } from './tray'
+import { triageWatcher } from './triage'
 import { flushAll, loadLayout, loadState, saveLayout, saveState } from './store'
 import {
   applyBundle,
@@ -133,6 +135,32 @@ function announce(alert: AttentionAlert): void {
     win.show()
     win.focus()
     win.webContents.send('attention:reveal', alert.terminalId)
+  })
+  toast.show()
+}
+
+/**
+ * A finished triage is the whole point of the feature: the notification is what
+ * turns "an agent did something overnight" into "there is a task to read".
+ */
+function announceTriage(run: TriageRun): void {
+  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+  if (win && !win.isFocused()) win.flashFrame(true)
+  if (!loadState().settings.attentionNotify || !Notification.isSupported()) return
+
+  const ok = run.status === 'done'
+  const toast = new Notification({
+    title: ok ? `Triaged: ${run.reportTitle}` : `Triage failed: ${run.reportTitle}`,
+    body: ok
+      ? run.output.split('\n').filter(Boolean).slice(-2).join(' ') || 'Filed on the board.'
+      : (run.error ?? 'The run did not finish.')
+  })
+  toast.on('click', () => {
+    if (!win || win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    win.webContents.send('triage:reveal', run.projectId)
   })
   toast.show()
 }
@@ -332,6 +360,24 @@ export function registerIpc(): void {
     statsMonitor.setInterval(ms)
     // Without sampling there are no CPU readings to corroborate silence with.
     if (ms <= 0) attentionWatcher.clearStats()
+  })
+
+  // ---- triage --------------------------------------------------------------
+  triageWatcher.on('update', (runs) => broadcast('triage:update', runs))
+  triageWatcher.on('finished', (run: TriageRun) => announceTriage(run))
+
+  ipcMain.handle('triage:runs', () => triageWatcher.history())
+  ipcMain.handle('triage:busy', (_e, projectId: string) => triageWatcher.busy(projectId))
+  // Running one by hand is how you find out whether the prompt is any good
+  // without waiting for a real report to arrive.
+  ipcMain.handle('triage:run', async (_e, projectId: string, reportId: string, title: string) => {
+    const project = loadState().projects.find((p) => p.id === projectId)
+    if (!project) return { ok: false, error: 'That project no longer exists.' }
+    if (triageWatcher.busy(projectId)) {
+      return { ok: false, error: 'A triage run for this project is already going.' }
+    }
+    void triageWatcher.run(project, reportId, title)
+    return { ok: true }
   })
 
   // ---- attention -----------------------------------------------------------

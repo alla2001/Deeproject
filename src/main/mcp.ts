@@ -307,6 +307,16 @@ function ignoredNote(ignored: string[] | undefined): string {
   return ` Ignored — this board has no such column: ${ignored.join(', ')}.`
 }
 
+/**
+ * Tools that speak to the people who filed the reports.
+ *
+ * A standing agent running unattended may read the forum and write to the
+ * board, because a task is something you review before anyone else sees it.
+ * Posting to your players is not in that category, and it is not something to
+ * hand over on a timer.
+ */
+const WRITES_TO_DISCORD = new Set(['create_bug_report', 'reply_to_bug_report', 'update_bug_report'])
+
 let server: Server | null = null
 let port = 0
 let secret = ''
@@ -339,8 +349,18 @@ function textResult(payload: unknown, isError = false): Record<string, unknown> 
 async function callTool(
   projectId: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  draft = false
 ): Promise<Record<string, unknown>> {
+  // Enforced here rather than asked for in the prompt: a model can talk itself
+  // out of an instruction, not out of a refusal.
+  if (draft && WRITES_TO_DISCORD.has(name)) {
+    return textResult(
+      'This session may not write to Discord. Put what you found on the Notion board instead — a person decides what the reporter is told.',
+      true
+    )
+  }
+
   if (name === 'upload_roblox_asset') {
     const project = loadState().projects.find((p) => p.id === projectId)
     if (!project) return textResult('That project no longer exists.', true)
@@ -638,7 +658,8 @@ async function callTool(
 
 async function handleRpc(
   projectId: string,
-  message: JsonRpcRequest
+  message: JsonRpcRequest,
+  draft = false
 ): Promise<Record<string, unknown> | null> {
   const { method, id } = message
   // Notifications carry no id and expect no response.
@@ -670,14 +691,16 @@ async function handleRpc(
       return reply({})
 
     case 'tools/list':
-      return reply({ tools: TOOLS })
+      // A withheld tool is not advertised either. Offering an ability that will
+      // be refused just spends a turn discovering the refusal.
+      return reply({ tools: draft ? TOOLS.filter((t) => !WRITES_TO_DISCORD.has(t.name)) : TOOLS })
 
     case 'tools/call': {
       const name = message.params?.name as string
       const args = (message.params?.arguments as Record<string, unknown>) ?? {}
       if (!name) return fail(-32602, 'Missing tool name')
       try {
-        return reply(await callTool(projectId, name, args))
+        return reply(await callTool(projectId, name, args, draft))
       } catch (err) {
         const text = err instanceof Error ? err.message : String(err)
         return reply(textResult(text, true))
@@ -719,6 +742,9 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
     return
   }
   const projectId = match[1]
+  // A triage run is handed a different URL, and that is what decides whether
+  // it may talk to the reporters.
+  const draft = url.searchParams.get('mode') === 'draft'
 
   if (req.method === 'DELETE') {
     res.writeHead(200).end()
@@ -742,7 +768,7 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const batch = Array.isArray(parsed) ? parsed : [parsed]
   const responses: Record<string, unknown>[] = []
   for (const message of batch) {
-    const response = await handleRpc(projectId, message)
+    const response = await handleRpc(projectId, message, draft)
     if (response) responses.push(response)
   }
 
@@ -796,21 +822,26 @@ export function stopMcpServer(): void {
 }
 
 /** Write (and return) the --mcp-config file for one project. */
-function writeConfig(projectId: string): string {
+export function writeConfig(projectId: string, draft = false): string {
   const dir = join(app.getPath('userData'), 'mcp')
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `${projectId}.json`)
+  const file = join(dir, `${projectId}${draft ? '-draft' : ''}.json`)
   const config = {
     mcpServers: {
       'deeproject-tasks': {
         type: 'http',
-        url: `http://127.0.0.1:${port}/mcp/${projectId}`,
+        url: `http://127.0.0.1:${port}/mcp/${projectId}${draft ? '?mode=draft' : ''}`,
         headers: { Authorization: `Bearer ${secret}` }
       }
     }
   }
   writeFileSync(file, JSON.stringify(config, null, 2), 'utf8')
   return file
+}
+
+/** True when this project has anything for an agent to reach. */
+export function hasIntegrations(projectId: string): boolean {
+  return Boolean(targetFor(projectId) || forumFor(projectId) || hasRobloxApiKey())
 }
 
 /** True when the command's first word invokes the Claude CLI. */

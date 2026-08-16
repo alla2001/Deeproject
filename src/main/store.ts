@@ -14,6 +14,7 @@ import type {
 import {
   BUILTIN_PRESETS,
   DEFAULT_DISCORD,
+  DEFAULT_TRIAGE,
   DEFAULT_NOTION,
   DEFAULT_ROBLOX,
   DEFAULT_ROJO,
@@ -158,7 +159,13 @@ function normalizeProject(p: Partial<Project>, index: number): Project {
     rojo: { ...DEFAULT_ROJO, ...(p.rojo ?? {}) },
     roblox: { ...DEFAULT_ROBLOX, ...(p.roblox ?? {}) },
     notion: { ...DEFAULT_NOTION, ...(p.notion ?? {}) },
-    discord: { ...DEFAULT_DISCORD, ...(p.discord ?? {}) }
+    discord: { ...DEFAULT_DISCORD, ...(p.discord ?? {}) },
+    triage: {
+      ...DEFAULT_TRIAGE,
+      ...(p.triage ?? {}),
+      // A corrupt or absent list must not resurface every report at once.
+      seen: Array.isArray(p.triage?.seen) ? p.triage.seen.filter((x) => typeof x === 'string') : []
+    }
   }
 }
 

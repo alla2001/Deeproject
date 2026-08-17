@@ -18,6 +18,7 @@ import {
   setPostTitle
 } from './discord'
 import { hasRobloxApiKey, uploadAsset } from './robloxAssets'
+import { generateImage, hasReplicateKey } from './replicate'
 import { isInside } from './files'
 
 /**
@@ -248,6 +249,38 @@ const TOOLS = [
     }
   },
   {
+    name: 'generate_image',
+    description:
+      "Generate an image from a text prompt and save it into this project's folder, returning the paths written. Uses OpenAI's image model through Replicate by default. Pair it with upload_roblox_asset to go from a description to an rbxassetid:// in two calls — a placeholder icon, a texture, a thumbnail. Say what the image is for, not just what is in it: \"a 512x512 flat-shaded icon of a mop on a transparent background, game UI style\" gets you something usable, \"a mop\" does not.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'What to draw, and what it is for.' },
+        path: {
+          type: 'string',
+          description:
+            'Folder to write into, relative to the project. Defaults to "generated". Must stay inside the project.'
+        },
+        name: {
+          type: 'string',
+          description: 'Base file name without extension. Defaults to a slug of the prompt.'
+        },
+        model: {
+          type: 'string',
+          description:
+            'Replicate model as owner/name. Defaults to the one set in Deeproject. Only change this if asked to.'
+        },
+        options: {
+          type: 'object',
+          description:
+            'Extra model inputs, passed through untouched — for example {"aspect_ratio": "1:1", "quality": "high", "background": "transparent"}. Valid keys depend on the model.',
+          additionalProperties: true
+        }
+      },
+      required: ['prompt']
+    }
+  },
+  {
     name: 'create_task_from_report',
     description:
       "Copy a Discord bug report onto this project's Notion board as a task. The report's full text, author, attachments and Discord link are carried into the task body, so the task stands on its own. Pass status/values to classify it at the same time — the forum's tags do not map onto the board's columns by themselves.",
@@ -341,6 +374,15 @@ function forumFor(projectId: string): string | null {
   return channel ? channel : null
 }
 
+/** A prompt turned into something that can be a file name. */
+function slug(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
 function textResult(payload: unknown, isError = false): Record<string, unknown> {
   const text = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
   return { content: [{ type: 'text', text }], isError }
@@ -359,6 +401,49 @@ async function callTool(
       'This session may not write to Discord. Put what you found on the Notion board instead — a person decides what the reporter is told.',
       true
     )
+  }
+
+  if (name === 'generate_image') {
+    const state = loadState()
+    const project = state.projects.find((p) => p.id === projectId)
+    if (!project) return textResult('That project no longer exists.', true)
+    if (!hasReplicateKey()) {
+      return textResult(
+        'No Replicate API token set. Add one in Deeproject under Settings → Replicate.',
+        true
+      )
+    }
+
+    const folder = typeof args.path === 'string' && args.path.trim() ? args.path.trim() : 'generated'
+    const outDir = isAbsolute(folder) ? folder : join(project.path, folder)
+    // Generated files land in the project like any other asset, and nowhere else.
+    if (!isInside(project.path, outDir)) {
+      return textResult('That folder is outside the project.', true)
+    }
+
+    const prompt = typeof args.prompt === 'string' ? args.prompt : ''
+    const baseName =
+      typeof args.name === 'string' && args.name.trim() ? slug(args.name) : slug(prompt) || 'image'
+
+    const result = await generateImage({
+      prompt,
+      model: typeof args.model === 'string' ? args.model : state.settings.imageModel || undefined,
+      input:
+        args.options && typeof args.options === 'object' && !Array.isArray(args.options)
+          ? (args.options as Record<string, unknown>)
+          : undefined,
+      outDir,
+      baseName
+    })
+
+    if (!result.ok) return textResult(result.error ?? 'The image could not be generated.', true)
+    return textResult({
+      model: result.model,
+      files: result.files,
+      // Named so the next step is obvious: these paths go straight into
+      // upload_roblox_asset.
+      note: 'Saved into the project. Pass one of these paths to upload_roblox_asset to get an rbxassetid://.'
+    })
   }
 
   if (name === 'upload_roblox_asset') {
@@ -841,7 +926,9 @@ export function writeConfig(projectId: string, draft = false): string {
 
 /** True when this project has anything for an agent to reach. */
 export function hasIntegrations(projectId: string): boolean {
-  return Boolean(targetFor(projectId) || forumFor(projectId) || hasRobloxApiKey())
+  return Boolean(
+    targetFor(projectId) || forumFor(projectId) || hasRobloxApiKey() || hasReplicateKey()
+  )
 }
 
 /** True when the command's first word invokes the Claude CLI. */
@@ -861,7 +948,14 @@ export function augmentClaudeCommand(command: string | null, projectId: string |
   // Already wired up by the user; don't fight their flags.
   if (/--mcp-config\b/.test(command)) return command
   // Attach if any integration is usable for this project.
-  if (!targetFor(projectId) && !forumFor(projectId) && !hasRobloxApiKey()) return command
+  if (
+    !targetFor(projectId) &&
+    !forumFor(projectId) &&
+    !hasRobloxApiKey() &&
+    !hasReplicateKey()
+  ) {
+    return command
+  }
 
   try {
     const file = writeConfig(projectId)

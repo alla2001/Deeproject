@@ -25,6 +25,13 @@ import type {
 import { attentionWatcher } from './attention'
 import { updateTray } from './tray'
 import { triageWatcher } from './triage'
+import {
+  hasOpenAiKey,
+  hasReplicateKey,
+  setOpenAiKey,
+  setReplicateKey,
+  verifyReplicateKey
+} from './replicate'
 import { flushAll, loadLayout, loadState, saveLayout, saveState } from './store'
 import {
   applyBundle,
@@ -361,6 +368,15 @@ export function registerIpc(): void {
     // Without sampling there are no CPU readings to corroborate silence with.
     if (ms <= 0) attentionWatcher.clearStats()
   })
+
+  // ---- replicate -----------------------------------------------------------
+  ipcMain.handle('replicate:setKey', (_e, key: string | null) => setReplicateKey(key))
+  ipcMain.handle('replicate:hasKey', () => hasReplicateKey())
+  ipcMain.handle('replicate:verify', () => verifyReplicateKey())
+  // The OpenAI key is only ever used as an input to the models Replicate
+  // proxies; nothing else reads it, and no agent sees it.
+  ipcMain.handle('replicate:setOpenAiKey', (_e, key: string | null) => setOpenAiKey(key))
+  ipcMain.handle('replicate:hasOpenAiKey', () => hasOpenAiKey())
 
   // ---- triage --------------------------------------------------------------
   triageWatcher.on('update', (runs) => broadcast('triage:update', runs))

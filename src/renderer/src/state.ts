@@ -55,6 +55,7 @@ interface Store {
   notionTokenSet: boolean
   discordTokenSet: boolean
   robloxKeySet: boolean
+  replicateKeySet: boolean
   activeTerminalId: string | null
   /** Ids of terminals that currently have a tab in the dock. */
   openPanels: string[]
@@ -70,6 +71,7 @@ interface Store {
   setNotionTokenSet(value: boolean): void
   setDiscordTokenSet(value: boolean): void
   setRobloxKeySet(value: boolean): void
+  setReplicateKeySet(value: boolean): void
   setActiveTerminal(id: string | null): void
   setOpenPanels(ids: string[]): void
   setQuickOpen(open: boolean): void
@@ -175,6 +177,7 @@ export const useStore = create<Store>((set, get) => ({
   notionTokenSet: false,
   discordTokenSet: false,
   robloxKeySet: false,
+  replicateKeySet: false,
   activeTerminalId: null,
   openPanels: [],
   modal: null,
@@ -182,7 +185,16 @@ export const useStore = create<Store>((set, get) => ({
   quickOpen: false,
 
   async init() {
-    const [state, shells, statuses, rojoStates, notionTokenSet, discordTokenSet, robloxKeySet] =
+    const [
+      state,
+      shells,
+      statuses,
+      rojoStates,
+      notionTokenSet,
+      discordTokenSet,
+      robloxKeySet,
+      replicateKeySet
+    ] =
       await Promise.all([
         window.api.state.load(),
         window.api.shells.list(),
@@ -190,7 +202,8 @@ export const useStore = create<Store>((set, get) => ({
         window.api.rojo.states(),
         window.api.notion.hasToken(),
         window.api.discord.hasToken(),
-        window.api.roblox.hasApiKey()
+        window.api.roblox.hasApiKey(),
+        window.api.replicate.hasKey()
       ])
     set({
       projects: [...state.projects].sort((a, b) => a.order - b.order),
@@ -205,6 +218,7 @@ export const useStore = create<Store>((set, get) => ({
       notionTokenSet,
       discordTokenSet,
       robloxKeySet,
+      replicateKeySet,
       ready: true
     })
     window.api.stats.setInterval(state.settings.statsIntervalMs)
@@ -241,6 +255,10 @@ export const useStore = create<Store>((set, get) => ({
 
   setRobloxKeySet(value) {
     set({ robloxKeySet: value })
+  },
+
+  setReplicateKeySet(value) {
+    set({ replicateKeySet: value })
   },
 
   setQuickOpen(quickOpen) {

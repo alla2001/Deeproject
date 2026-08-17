@@ -242,6 +242,18 @@ const api = {
     onEscaped: (cb: (e: { hwnd: number; title: string }) => void): (() => void) =>
       on('embed:escaped', cb)
   },
+  /** Image generation, so a session can make the texture it needs. */
+  replicate: {
+    setKey: (key: string | null): Promise<boolean> =>
+      ipcRenderer.invoke('replicate:setKey', key),
+    hasKey: (): Promise<boolean> => ipcRenderer.invoke('replicate:hasKey'),
+    verify: (): Promise<{ ok: boolean; user?: string; error?: string }> =>
+      ipcRenderer.invoke('replicate:verify'),
+    /** Needed by the models Replicate only proxies, such as openai/gpt-image-1. */
+    setOpenAiKey: (key: string | null): Promise<boolean> =>
+      ipcRenderer.invoke('replicate:setOpenAiKey', key),
+    hasOpenAiKey: (): Promise<boolean> => ipcRenderer.invoke('replicate:hasOpenAiKey')
+  },
   /** The standing agent that works new bug reports into tasks. */
   triage: {
     runs: (): Promise<TriageRun[]> => ipcRenderer.invoke('triage:runs'),

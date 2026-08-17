@@ -1154,6 +1154,10 @@ export function SettingsDialog(): JSX.Element {
       <RobloxKeyField />
 
       <hr className="rule" />
+      <h3 className="section">Replicate</h3>
+      <ReplicateSettings />
+
+      <hr className="rule" />
       <h3 className="section">Appearance</h3>
 
       <Field label="Default background" hint="used by terminals with no image of their own">
@@ -1370,6 +1374,146 @@ function DiscordTokenField(): JSX.Element {
  */
 const INVITE_URL =
   'https://discord.com/oauth2/authorize?client_id=YOUR_APPLICATION_ID&scope=bot&permissions=17179935744'
+
+/**
+ * The Replicate token and which model to draw with. Kept beside the Roblox key
+ * because the two are usually used together: generate a texture, upload it,
+ * paste the id.
+ */
+function ReplicateSettings(): JSX.Element {
+  const keySet = useStore((s) => s.replicateKeySet)
+  const setKeySet = useStore((s) => s.setReplicateKeySet)
+  const settings = useStore((s) => s.settings)
+  const update = useStore((s) => s.updateSettings)
+  const [draft, setDraft] = useState('')
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [openAiSet, setOpenAiSet] = useState(false)
+  const [openAiDraft, setOpenAiDraft] = useState('')
+  // Only the models Replicate proxies need a second key, so the field only
+  // appears when the chosen model is one of them.
+  const openAi = settings.imageModel.startsWith('openai/')
+
+  useEffect(() => {
+    void window.api.replicate.hasOpenAiKey().then(setOpenAiSet)
+  }, [])
+
+  async function save(): Promise<void> {
+    const key = draft.trim()
+    if (!key) return
+    setBusy(true)
+    await window.api.replicate.setKey(key)
+    const result = await window.api.replicate.verify()
+    setBusy(false)
+    setKeySet(result.ok)
+    setDraft('')
+    setNote(result.ok ? `Signed in as ${result.user}.` : (result.error ?? 'Could not verify.'))
+  }
+
+  return (
+    <>
+      <Field label="API token" hint={keySet ? 'a token is saved' : 'not set'}>
+        <div className="row">
+          <input
+            type="password"
+            className="mono"
+            placeholder={keySet ? '•••••••••• (replace)' : 'r8_…'}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            autoComplete="off"
+          />
+          <button
+            className="btn btn--primary"
+            disabled={busy || !draft.trim()}
+            onClick={() => void save()}
+          >
+            {busy ? 'Checking…' : 'Save'}
+          </button>
+        </div>
+      </Field>
+
+      <Field label="Image model" hint="owner/name on Replicate">
+        <input
+          className="mono"
+          value={settings.imageModel}
+          spellCheck={false}
+          onChange={(e) => update({ imageModel: e.target.value }, false)}
+          onBlur={() => update({}, true)}
+        />
+      </Field>
+
+      <p className="muted">
+        Gives every Claude session in a project a <code>generate_image</code> tool: it writes the
+        image into the project folder and hands back the path, so the next call can upload it to
+        Roblox and return an <code>rbxassetid://</code>.
+      </p>
+
+      {openAi && (
+        <Field label="OpenAI API key" hint={openAiSet ? 'a key is saved' : 'not set'}>
+          <div className="row">
+            <input
+              type="password"
+              className="mono"
+              placeholder={openAiSet ? '•••••••••• (replace)' : 'sk-…'}
+              value={openAiDraft}
+              onChange={(e) => setOpenAiDraft(e.target.value)}
+              autoComplete="off"
+            />
+            <button
+              className="btn btn--primary"
+              disabled={!openAiDraft.trim()}
+              onClick={async () => {
+                await window.api.replicate.setOpenAiKey(openAiDraft.trim())
+                setOpenAiSet(true)
+                setOpenAiDraft('')
+                setNote('OpenAI key saved.')
+              }}
+            >
+              Save
+            </button>
+          </div>
+        </Field>
+      )}
+
+      {openAi && !openAiSet && (
+        <p className="warn-note">
+          <code>{settings.imageModel}</code> runs on Replicate but is billed by OpenAI, so it needs
+          an OpenAI key of its own as well. Add one above, or set the model to something Replicate
+          runs itself — <code>black-forest-labs/flux-1.1-pro</code> for quality,{' '}
+          <code>black-forest-labs/flux-schnell</code> for speed — and the Replicate token alone is
+          enough.
+        </p>
+      )}
+
+      <div className="row">
+        <button
+          className="btn"
+          disabled={busy || !keySet}
+          onClick={async () => {
+            setBusy(true)
+            const result = await window.api.replicate.verify()
+            setBusy(false)
+            setNote(result.ok ? `Signed in as ${result.user}.` : (result.error ?? 'Failed.'))
+          }}
+        >
+          Test token
+        </button>
+        <button
+          className="btn"
+          disabled={!keySet}
+          onClick={async () => {
+            await window.api.replicate.setKey(null)
+            setKeySet(false)
+            setNote('Token removed.')
+          }}
+        >
+          Remove
+        </button>
+      </div>
+      {note && <p className="muted">{note}</p>}
+    </>
+  )
+}
 
 function RobloxKeyField(): JSX.Element {
   const keySet = useStore((s) => s.robloxKeySet)

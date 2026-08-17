@@ -65,6 +65,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   attentionIdleMs: 6000,
   attentionNotify: true,
   runInBackground: true,
+  imageModel: 'openai/gpt-image-1',
   notionTokenSet: false
 }
 

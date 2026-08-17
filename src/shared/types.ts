@@ -262,6 +262,12 @@ export interface AppSettings {
    * the close button ends everything, as it used to.
    */
   runInBackground: boolean
+  /**
+   * Replicate model used for image generation, as owner/name. Configurable
+   * because model names there come and go, and a wrong one should be a setting
+   * to change rather than a rebuild.
+   */
+  imageModel: string
   /** Notion integration token, encrypted at rest by the OS keystore. */
   notionTokenSet: boolean
 }

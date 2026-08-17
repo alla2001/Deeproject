@@ -28,6 +28,7 @@ import { triageWatcher } from './triage'
 import {
   hasOpenAiKey,
   hasReplicateKey,
+  modelNeedsOpenAiKey,
   setOpenAiKey,
   setReplicateKey,
   verifyReplicateKey
@@ -377,6 +378,9 @@ export function registerIpc(): void {
   // proxies; nothing else reads it, and no agent sees it.
   ipcMain.handle('replicate:setOpenAiKey', (_e, key: string | null) => setOpenAiKey(key))
   ipcMain.handle('replicate:hasOpenAiKey', () => hasOpenAiKey())
+  ipcMain.handle('replicate:modelNeedsOpenAiKey', (_e, model: string) =>
+    modelNeedsOpenAiKey(model)
+  )
 
   // ---- triage --------------------------------------------------------------
   triageWatcher.on('update', (runs) => broadcast('triage:update', runs))

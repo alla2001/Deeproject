@@ -252,7 +252,10 @@ const api = {
     /** Needed by the models Replicate only proxies, such as openai/gpt-image-1. */
     setOpenAiKey: (key: string | null): Promise<boolean> =>
       ipcRenderer.invoke('replicate:setOpenAiKey', key),
-    hasOpenAiKey: (): Promise<boolean> => ipcRenderer.invoke('replicate:hasOpenAiKey')
+    hasOpenAiKey: (): Promise<boolean> => ipcRenderer.invoke('replicate:hasOpenAiKey'),
+    /** Asked of the model itself; the owner in its name does not tell you. */
+    modelNeedsOpenAiKey: (model: string): Promise<boolean> =>
+      ipcRenderer.invoke('replicate:modelNeedsOpenAiKey', model)
   },
   /** The standing agent that works new bug reports into tasks. */
   triage: {

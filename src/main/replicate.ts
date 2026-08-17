@@ -23,11 +23,15 @@ const POLL_INTERVAL_MS = 2000
 const WAIT_SECONDS = 60
 
 /**
- * OpenAI's image model, hosted on Replicate — what "ChatGPT image generation"
- * means from here. Configurable because model names on Replicate come and go,
- * and a wrong one should be a setting to change rather than a rebuild.
+ * OpenAI’s image model, as Replicate hosts it — what “ChatGPT image
+ * generation” means from here, and billed by Replicate like anything else on
+ * it. The 1.5 matters:  beside it is only proxied and
+ * demands an OpenAI key of your own.
+ *
+ * Configurable because model names on Replicate come and go, and a wrong one
+ * should be a setting to change rather than a rebuild.
  */
-export const DEFAULT_IMAGE_MODEL = 'openai/gpt-image-1'
+export const DEFAULT_IMAGE_MODEL = 'openai/gpt-image-1.5'
 
 // ---- api key ---------------------------------------------------------------
 
@@ -146,9 +150,38 @@ export function hasOpenAiKey(): boolean {
   return Boolean(getOpenAiKey())
 }
 
-/** Models Replicate only proxies, which need the caller's own OpenAI key. */
-function needsOpenAiKey(model: string): boolean {
-  return model.startsWith('openai/')
+/**
+ * Whether a model wants an OpenAI key of its own.
+ *
+ * Asked of the model rather than guessed from its name: `openai/gpt-image-1.5`
+ * is hosted by Replicate and needs nothing extra, while `openai/gpt-image-1`
+ * beside it is only proxied and declares `openai_api_key` as required. The
+ * owner tells you nothing. The answer is cached per model, so this costs one
+ * request the first time a model is used and nothing afterwards.
+ */
+const needsKeyCache = new Map<string, boolean>()
+
+export async function modelNeedsOpenAiKey(model: string): Promise<boolean> {
+  const cached = needsKeyCache.get(model)
+  if (cached !== undefined) return cached
+
+  const key = getReplicateKey()
+  if (!key) return false
+  try {
+    const response = await fetch(`${API}/models/${model}`, {
+      headers: { Authorization: `Bearer ${key}` }
+    })
+    if (!response.ok) return false
+    const data = (await response.json()) as any
+    const required: unknown =
+      data?.latest_version?.openapi_schema?.components?.schemas?.Input?.required
+    const needs = Array.isArray(required) && required.includes('openai_api_key')
+    needsKeyCache.set(model, needs)
+    return needs
+  } catch {
+    // Unreachable: assume not, and let the real request report the problem.
+    return false
+  }
 }
 
 /** Cheap credential check for the settings screen. */
@@ -249,15 +282,15 @@ export async function generateImage(opts: GenerateOptions): Promise<GenerateResu
     return { ok: false, error: `"${model}" is not a Replicate model name; it should be owner/name.` }
   }
 
-  // The OpenAI-hosted models are proxied: Replicate runs them, OpenAI bills
-  // them, and the request is rejected without a key of your own.
+  // Some models are proxied rather than hosted: Replicate runs the request and
+  // the other provider bills it, so it is rejected without a key of your own.
   const input: Record<string, unknown> = { prompt, ...(opts.input ?? {}) }
-  if (needsOpenAiKey(model)) {
+  if (await modelNeedsOpenAiKey(model)) {
     const openAi = getOpenAiKey()
     if (!openAi) {
       return {
         ok: false,
-        error: `${model} runs on Replicate but is billed by OpenAI, and needs an OpenAI API key of its own. Add one in Settings → Replicate, or switch the image model to one Replicate runs itself, such as black-forest-labs/flux-1.1-pro.`
+        error: `${model} runs on Replicate but is billed by OpenAI, and needs an OpenAI API key of its own. Add one in Settings → Replicate, or use openai/gpt-image-1.5, which Replicate hosts itself and which needs only the Replicate token.`
       }
     }
     input.openai_api_key = openAi

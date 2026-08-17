@@ -327,14 +327,19 @@ the path comes back. The point is the call after it — hand that path to
 `upload_roblox_asset` and you have an `rbxassetid://`, so "I need a placeholder
 icon for this" stops being a context switch and becomes two tool calls.
 
-The model is set in Settings → Replicate and defaults to `openai/gpt-image-1`,
-OpenAI's image model. **That one is proxied**: Replicate runs it but OpenAI
-bills it, so it needs an OpenAI key of its own alongside the Replicate token —
-the settings screen asks for one and says why. Any model Replicate runs itself,
-such as `black-forest-labs/flux-1.1-pro` or `flux-schnell`, works on the
-Replicate token alone. Both keys are stored with `safeStorage` like every other
-credential here, and neither is ever handed to the agent: it asks for an image,
-and the keys are attached on the way out.
+The model is set in Settings → Replicate and defaults to `openai/gpt-image-1.5`
+— OpenAI's image model as Replicate hosts it, billed by Replicate like anything
+else there, so the one token is all it needs.
+
+A few models on Replicate are *proxied* rather than hosted: Replicate runs the
+request and the other provider bills it, so they require a key of your own as
+an input. `openai/gpt-image-1` sits right beside `1.5` and is one of them.
+Whether a second key is needed is therefore read from the model's own input
+schema rather than guessed from the owner in its name — pick a model that wants
+one and the settings screen grows a field for it, and a generation without it
+fails saying exactly that instead of returning a bare `422`. Keys are stored
+with `safeStorage` like every other credential here, and none is ever handed to
+the agent: it asks for an image, and the keys are attached on the way out.
 
 **It can fill in every field, not just the title.** `list_tasks` reports the
 board's whole editable schema — each column with the options it allows — so

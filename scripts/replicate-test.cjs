@@ -88,15 +88,28 @@ async function main() {
   const noPrompt = await replicate.generateImage({ prompt: '   ', outDir, baseName: 'x' })
   check('an empty prompt is rejected', noPrompt.ok, false)
 
-  // The default is OpenAI's model, which Replicate only proxies.
+  // Whether a second key is needed is a property of the model, not of the owner
+  // in its name: these two sit side by side under openai/ and differ.
   replicate.setOpenAiKey(null)
-  const proxied = await replicate.generateImage({ prompt: 'a cat', outDir, baseName: 'x' })
-  check('the OpenAI-proxied default asks for an OpenAI key', proxied.ok, false)
   check(
-    'and says how to fix it',
-    /needs an OpenAI API key/.test(proxied.error ?? ''),
+    'the default model is hosted, so it needs no OpenAI key',
+    await replicate.modelNeedsOpenAiKey(replicate.DEFAULT_IMAGE_MODEL),
+    false
+  )
+  check(
+    'gpt-image-1 beside it is only proxied, so it does',
+    await replicate.modelNeedsOpenAiKey('openai/gpt-image-1'),
     true
   )
+
+  const proxied = await replicate.generateImage({
+    prompt: 'a cat',
+    model: 'openai/gpt-image-1',
+    outDir,
+    baseName: 'x'
+  })
+  check('a proxied model refuses without one', proxied.ok, false)
+  check('and says how to fix it', /needs an OpenAI API key/.test(proxied.error ?? ''), true)
 
   console.log('\ngenerating for real:')
   const model = process.argv.find((a) => a.includes('/')) ?? 'black-forest-labs/flux-schnell'

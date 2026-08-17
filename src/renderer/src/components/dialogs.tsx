@@ -1390,13 +1390,24 @@ function ReplicateSettings(): JSX.Element {
   const [busy, setBusy] = useState(false)
   const [openAiSet, setOpenAiSet] = useState(false)
   const [openAiDraft, setOpenAiDraft] = useState('')
-  // Only the models Replicate proxies need a second key, so the field only
-  // appears when the chosen model is one of them.
-  const openAi = settings.imageModel.startsWith('openai/')
+  // Whether a second key is needed is a property of the model, not of its
+  // name: gpt-image-1.5 is hosted, gpt-image-1 beside it is only proxied. So
+  // the model is asked, and the field appears only when the answer is yes.
+  const [openAi, setOpenAi] = useState(false)
 
   useEffect(() => {
     void window.api.replicate.hasOpenAiKey().then(setOpenAiSet)
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    void window.api.replicate.modelNeedsOpenAiKey(settings.imageModel).then((needs) => {
+      if (alive) setOpenAi(needs)
+    })
+    return () => {
+      alive = false
+    }
+  }, [settings.imageModel])
 
   async function save(): Promise<void> {
     const key = draft.trim()

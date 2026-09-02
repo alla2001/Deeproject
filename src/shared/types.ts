@@ -268,6 +268,18 @@ export interface AppSettings {
    * to change rather than a rebuild.
    */
   imageModel: string
+  /** What the radar is looking for. The editorial brief, in full. */
+  radarBrief: string
+  /** Read these subreddits for the trend radar. */
+  radarSubreddits: string[]
+  /** Run the radar once a day at this hour, local time. -1 never runs it. */
+  radarHour: number
+  /** How far back a run looks. */
+  radarLookbackHours: number
+  /** How many posts survive the arithmetic and reach the model. */
+  radarCandidates: number
+  /** The command that reads them. Must be a non-interactive Claude invocation. */
+  radarCommand: string
   /** Notion integration token, encrypted at rest by the OS keystore. */
   notionTokenSet: boolean
 }
@@ -542,6 +554,101 @@ export interface NotionTaskDraft extends Omit<NotionTaskPatch, 'appendBody'> {
   title: string
   /** Written under the new task as its page content. */
   body?: string
+}
+
+/** One post as Reddit reports it. */
+export interface RedditPost {
+  id: string
+  subreddit: string
+  title: string
+  body: string
+  author: string
+  ups: number
+  comments: number
+  createdAt: number
+  flair: string | null
+  url: string
+  isLink: boolean
+}
+
+/** A post with the arithmetic done, as handed to the model. */
+export interface RedditCandidate extends RedditPost {
+  ageHours: number
+  upsPerHour: number
+  commentsPerHour: number
+  /** Comments per upvote: argument rather than agreement. */
+  discussionRatio: number
+  heat: number
+}
+
+/** One thing the radar thinks is worth your attention today. */
+export interface RadarSignal {
+  title: string
+  /** Why it is moving, in the radar's words rather than the poster's. */
+  why: string
+  /** What a developer could take from it. The reason the entry exists at all. */
+  takeaway: string
+  subreddit: string
+  ups: number
+  comments: number
+  url: string
+}
+
+export interface RadarTrend {
+  theme: string
+  direction: 'rising' | 'steady' | 'fading'
+  evidence: string
+  /** The posts it was read from, so a claim can be checked. */
+  sources: string[]
+}
+
+export interface RadarIdea {
+  idea: string
+  rationale: string
+}
+
+/** One day's reading of the subreddits. */
+export interface RadarDigest {
+  /** YYYY-MM-DD, and the name it is stored under. */
+  date: string
+  generatedAt: number
+  /** A sentence on the day as a whole. */
+  summary: string
+  signals: RadarSignal[]
+  trends: RadarTrend[]
+  ideas: RadarIdea[]
+  /** How much was read to produce this, so the digest can be honest about it. */
+  postsConsidered: number
+  candidates: number
+  subreddits: string[]
+  /** Subreddits that could not be read this run. */
+  errors: string[]
+  /**
+   * Everything that reached the model, in the order it was ranked. Kept so the
+   * digest can be argued with: what was left out is as much a judgement as
+   * what was chosen, and without this there is no way to see it.
+   */
+  pool: RadarPoolItem[]
+}
+
+/** A post the radar read but did not necessarily write about. */
+export interface RadarPoolItem {
+  title: string
+  subreddit: string
+  ups: number
+  comments: number
+  url: string
+}
+
+export type RadarRunStatus = 'collecting' | 'thinking' | 'done' | 'failed'
+
+export interface RadarRun {
+  status: RadarRunStatus
+  startedAt: number
+  finishedAt: number | null
+  /** What it is doing now, so the panel can say so while it works. */
+  note: string
+  error: string | null
 }
 
 /** A top-level window on this machine, as offered by the embed picker. */

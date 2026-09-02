@@ -19,6 +19,7 @@ import { DiscordPanel } from './DiscordPanel'
 import { WatchPanel } from './WatchPanel'
 import { IdeasPanel } from './IdeasPanel'
 import { EmbedPanel } from './EmbedPanel'
+import { RadarPanel } from './RadarPanel'
 
 type PanelComponent = React.FunctionComponent<IDockviewPanelProps>
 
@@ -31,7 +32,8 @@ const components = {
   discord: DiscordPanel as unknown as PanelComponent,
   watch: WatchPanel as unknown as PanelComponent,
   ideas: IdeasPanel as unknown as PanelComponent,
-  embed: EmbedPanel as unknown as PanelComponent
+  embed: EmbedPanel as unknown as PanelComponent,
+  radar: RadarPanel as unknown as PanelComponent
 }
 
 function Watermark(_props: IWatermarkPanelProps): JSX.Element {

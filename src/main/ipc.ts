@@ -20,11 +20,19 @@ import type {
   RobloxCreator,
   TerminalAttention,
   TerminalStats,
-  TriageRun
+  TriageRun,
+  RadarDigest
 } from '@shared/types'
 import { attentionWatcher } from './attention'
 import { updateTray } from './tray'
 import { triageWatcher } from './triage'
+import { radar } from './radar'
+import {
+  hasRedditCredentials,
+  setRedditCredentials,
+  verifyReddit,
+  type RedditCredentials
+} from './reddit'
 import {
   hasOpenAiKey,
   hasReplicateKey,
@@ -169,6 +177,26 @@ function announceTriage(run: TriageRun): void {
     win.show()
     win.focus()
     win.webContents.send('triage:reveal', run.projectId)
+  })
+  toast.show()
+}
+
+/** The digest is only useful if you know it is there. */
+function announceRadar(digest: RadarDigest): void {
+  const win = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed())
+  if (win && !win.isFocused()) win.flashFrame(true)
+  if (!loadState().settings.attentionNotify || !Notification.isSupported()) return
+
+  const toast = new Notification({
+    title: `Game Dev Radar — ${digest.signals.length} signal(s) today`,
+    body: digest.summary || 'The reading is ready.'
+  })
+  toast.on('click', () => {
+    if (!win || win.isDestroyed()) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+    win.webContents.send('radar:reveal')
   })
   toast.show()
 }
@@ -381,6 +409,22 @@ export function registerIpc(): void {
   ipcMain.handle('replicate:modelNeedsOpenAiKey', (_e, model: string) =>
     modelNeedsOpenAiKey(model)
   )
+
+  // ---- radar ---------------------------------------------------------------
+  radar.on('run', (run) => broadcast('radar:run', run))
+  radar.on('digest', (digest: RadarDigest) => {
+    broadcast('radar:digest', digest)
+    announceRadar(digest)
+  })
+
+  ipcMain.handle('radar:list', () => radar.list())
+  ipcMain.handle('radar:current', () => radar.current())
+  ipcMain.handle('radar:run', () => radar.runNow())
+  ipcMain.handle('radar:setCredentials', (_e, creds: RedditCredentials | null) =>
+    setRedditCredentials(creds)
+  )
+  ipcMain.handle('radar:hasCredentials', () => hasRedditCredentials())
+  ipcMain.handle('radar:verify', () => verifyReddit())
 
   // ---- triage --------------------------------------------------------------
   triageWatcher.on('update', (runs) => broadcast('triage:update', runs))

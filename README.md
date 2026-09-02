@@ -394,6 +394,37 @@ you just hit and have it filed, classified and cross-referenced on the board.
 Nothing is added to your repo: the app serves the tools over loopback HTTP and
 passes Claude a generated `--mcp-config` file from its own data folder.
 
+**Game Dev Radar.** The 📡 button in the sidebar footer opens a daily read of the
+game-development subreddits. Once a day it collects everything posted in the last
+thirty-six hours, ranks it by how fast it is moving rather than how large it has
+grown, collapses the same story told in three places, and hands the survivors to
+a non-interactive Claude to decide what is actually worth your time.
+
+The distinction it exists for is that **popular is not the same as useful**. A
+screenshot with four thousand upvotes teaches nothing; a changelog with nine
+upvotes and no comments can be the most detailed explanation of a mechanic on
+the page. The arithmetic half handles what is mechanical — rate for age,
+comments weighted four times upvotes because a comment is a conversation and an
+upvote is only agreement, near-duplicate titles merged. The reading half handles
+the judgement, and is affordable precisely because the first half cut a thousand
+posts down to a hundred.
+
+What it looks for is a setting, not a constant, and the default aims it at
+**mechanics, systems and ideas worth borrowing** — deliberately ignoring funding,
+marketing, wishlists and industry talk, which is where a general brief drifts.
+Rewrite it under Settings → Radar if you want it pointed elsewhere.
+
+Every entry links to its post. A trend cites the posts it was drawn from, and
+only urls that were really in the input survive, so a citation cannot point at
+something invented. Upvote and comment counts come from the fetched post rather
+than the model for the same reason. **Show everything it read** lists all hundred
+candidates, because what was left out is as much a judgement as what was kept.
+**Keep as idea** sends anything straight to the Ideas panel.
+
+Reddit no longer serves its JSON to anonymous clients — every endpoint answers
+403, and the RSS feeds that still work carry no scores — so this needs a free
+Reddit script app of your own. The panel walks you through it the first time.
+
 ## Keyboard
 
 | | |

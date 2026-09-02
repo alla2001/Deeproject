@@ -15,6 +15,7 @@ import { cyclePanel, focusPanelByIndex } from './lib/dock'
 import {
   closeTerminal,
   launchPreset,
+  openRadarPanel,
   restartTerminal,
   revealTerminal,
   startRojo
@@ -57,6 +58,8 @@ export default function App(): JSX.Element {
     )
     // A clicked notification should land on the terminal it was about.
     const offReveal = window.api.attention.onReveal((terminalId) => revealTerminal(terminalId))
+    // The radar reads overnight; its notification is what opens the panel.
+    const offRadar = window.api.radar.onReveal(() => openRadarPanel())
     return () => {
       offData()
       offStatus()
@@ -64,6 +67,7 @@ export default function App(): JSX.Element {
       offRojo()
       offAttention()
       offReveal()
+      offRadar()
     }
   }, [])
 

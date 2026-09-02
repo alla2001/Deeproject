@@ -17,6 +17,7 @@ import { rojoManager } from './rojo'
 import { statsMonitor } from './stats'
 import { startMcpServer, stopMcpServer } from './mcp'
 import { triageWatcher } from './triage'
+import { radar } from './radar'
 import { appIcon, createTray, destroyTray } from './tray'
 import { flushAll, initStore, loadState, loadWindow, saveWindow } from './store'
 
@@ -344,6 +345,7 @@ if (!gotLock) {
     createTray({ open: () => revealWindow(), quit: () => beginQuit() })
     // Standing agents only make sense once their tool server is up.
     triageWatcher.start()
+    radar.start()
 
     // The only way out of a captured mouse. It has to be a system-wide hotkey:
     // while a game holds the pointer and the keyboard, nothing we render is
@@ -377,6 +379,7 @@ if (!gotLock) {
     // Belt and braces: the window's own close handler normally gets there first.
     embedManager.detachAll()
     triageWatcher.stop()
+    radar.stop()
     ptyManager.disposeAll()
     rojoManager.disposeAll()
     statsMonitor.dispose()

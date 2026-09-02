@@ -25,6 +25,8 @@ import type {
   ShellInfo,
   TerminalAttention,
   TriageRun,
+  RadarDigest,
+  RadarRun,
   TerminalStats
 } from '@shared/types'
 
@@ -256,6 +258,19 @@ const api = {
     /** Asked of the model itself; the owner in its name does not tell you. */
     modelNeedsOpenAiKey: (model: string): Promise<boolean> =>
       ipcRenderer.invoke('replicate:modelNeedsOpenAiKey', model)
+  },
+  /** The daily read of what game developers are talking about. */
+  radar: {
+    list: (): Promise<RadarDigest[]> => ipcRenderer.invoke('radar:list'),
+    current: (): Promise<RadarRun | null> => ipcRenderer.invoke('radar:current'),
+    run: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('radar:run'),
+    setCredentials: (creds: { clientId: string; clientSecret: string } | null): Promise<boolean> =>
+      ipcRenderer.invoke('radar:setCredentials', creds),
+    hasCredentials: (): Promise<boolean> => ipcRenderer.invoke('radar:hasCredentials'),
+    verify: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('radar:verify'),
+    onRun: (cb: (run: RadarRun) => void): (() => void) => on('radar:run', cb),
+    onDigest: (cb: (d: RadarDigest) => void): (() => void) => on('radar:digest', cb),
+    onReveal: (cb: () => void): (() => void) => on('radar:reveal', cb)
   },
   /** The standing agent that works new bug reports into tasks. */
   triage: {

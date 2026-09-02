@@ -16,7 +16,8 @@ import {
   stopTerminal,
   togglePause,
   toggleRojo,
-  openWatchPanel
+  openWatchPanel,
+  openRadarPanel
 } from '../lib/actions'
 
 /** Short enough to sit in a sidebar row without pushing the title out. */
@@ -500,10 +501,17 @@ export function Sidebar(): JSX.Element {
         </button>
         <button
           className="foot-btn"
+          onClick={() => openRadarPanel()}
+          title="What game developers are talking about today"
+        >
+          📡 Radar
+        </button>
+        <button
+          className="foot-btn"
           onClick={() => setModal({ kind: 'embed' })}
           title="Dock a running application into a tab"
         >
-          ⬚ Dock app
+          ⬚ Dock
         </button>
       </div>
       <div className="sidebar-foot">

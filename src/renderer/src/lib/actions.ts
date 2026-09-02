@@ -185,6 +185,11 @@ export function openIdeasPanel(): void {
   openAuxPanel('ideas', 'ideas', '💡 ideas', {})
 }
 
+/** The daily reading of the game-development subreddits. */
+export function openRadarPanel(): void {
+  openAuxPanel('radar', 'radar', '📡 radar', {})
+}
+
 /**
  * Open a tab for an already-attached native window. The picker attaches first
  * so a failure is reported there rather than by an empty panel.

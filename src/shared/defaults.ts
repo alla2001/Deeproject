@@ -35,6 +35,73 @@ export const EMOJI_CHOICES = [
   '📝', '📁', '⭐', '💎', '🌙', '☀️', '🌊', '🍀', '🍕', '☕'
 ]
 
+/**
+ * Where the radar reads.
+ *
+ * Three kinds of place, on purpose. The craft subreddits are where developers
+ * explain what they did; the show-and-critique ones are where players say what
+ * they actually think of it, which is the harder thing to hear; and the Roblox
+ * ones are the platform these projects ship on. Editable — this is a starting
+ * point, not a claim about which communities matter.
+ */
+export const DEFAULT_RADAR_SUBREDDITS = [
+  'gamedev',
+  'GameDevelopment',
+  'IndieDev',
+  'indiegames',
+  'solodevelopment',
+  'gamedesign',
+  'truegamedev',
+  'DestroyMyGame',
+  'playmygame',
+  'gamedevscreens',
+  'IndieGaming',
+  'roblox_gamedev',
+  'robloxgamedev',
+  'RobloxDevelopers',
+  'Unity3D',
+  'godot',
+  'proceduralgeneration',
+  'gamephysics',
+  'IndieGameDevs'
+]
+
+/**
+ * What the radar is looking for.
+ *
+ * Editable, because "interesting" is personal and the first honest run made
+ * that obvious: pointed at game development generally, it came back with
+ * funding rounds, layoffs and wishlist economics — all real, none of it any use
+ * to someone trying to decide what to build next. This brief aims it at the
+ * thing a developer can actually act on: a mechanic, a system, an idea worth
+ * borrowing.
+ *
+ * The last line is the test the whole digest is judged against. Everything else
+ * is elaboration on it.
+ */
+export const DEFAULT_RADAR_BRIEF = `Look for things worth borrowing: mechanics, systems, game ideas and design solutions that could inspire or improve a game I am building.
+
+Promote:
+- a mechanic or system shown or explained in enough detail to understand how it works
+- an unusual interaction, control scheme, camera, or physical and tactile system
+- a game concept or premise doing something structurally different
+- a clever answer to a design problem: pacing, onboarding, difficulty, co-op roles, progression, tutorialisation
+- prototypes and experiments people are showing off, especially ones the comments find surprising
+- game feel and juice breakdowns — what makes an action satisfying, and how it was built
+- players describing what they loved about a moment or system in enough detail to reverse-engineer it
+
+Ignore entirely, however popular:
+- funding, layoffs, studio business, publishing deals, industry politics
+- marketing, wishlists, store pages, launch numbers, revenue, monetisation
+- engine drama, AI policy arguments, community meta-discussion
+- career, hiring and portfolio questions
+- bare screenshots and art with nothing to learn about how the thing works or plays
+- release announcements whose whole content is that a game is out
+
+Many of these posts are videos or screenshots with no text body. Judge those on the title and on what the comments are reacting to — a clip of a mechanic people are excited by is exactly what I want, while a pretty landscape with nothing behind it is not.
+
+The test for including anything: could I look at this and come away with something to try in my own game? If not, leave it out.`
+
 export const DEFAULT_SETTINGS: AppSettings = {
   fontFamily: "'Cascadia Code', 'JetBrains Mono', 'Fira Code', Consolas, 'Courier New', monospace",
   fontSize: 13,
@@ -66,6 +133,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
   attentionNotify: true,
   runInBackground: true,
   imageModel: 'openai/gpt-image-1.5',
+  radarBrief: DEFAULT_RADAR_BRIEF,
+  radarSubreddits: DEFAULT_RADAR_SUBREDDITS,
+  // Early enough to be waiting when you sit down, late enough that the previous
+  // day is complete.
+  radarHour: 8,
+  // A day and a half: long enough that a post which took off overnight is still
+  // caught, short enough that nothing shows up twice.
+  radarLookbackHours: 36,
+  radarCandidates: 110,
+  radarCommand: 'claude -p --dangerously-skip-permissions',
   notionTokenSet: false
 }
 

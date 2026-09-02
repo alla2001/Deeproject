@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { RobloxUploadResult } from '@shared/types'
-import { DEFAULT_TRIAGE_PROMPT } from '@shared/defaults'
+import { DEFAULT_RADAR_BRIEF, DEFAULT_TRIAGE_PROMPT } from '@shared/defaults'
 import { useStore } from '../state'
 import { BackgroundPicker, ColorPicker, EmojiPicker, Field, Modal } from './ui'
 import {
@@ -1158,6 +1158,10 @@ export function SettingsDialog(): JSX.Element {
       <ReplicateSettings />
 
       <hr className="rule" />
+      <h3 className="section">Radar</h3>
+      <RadarSettings />
+
+      <hr className="rule" />
       <h3 className="section">Appearance</h3>
 
       <Field label="Default background" hint="used by terminals with no image of their own">
@@ -1522,6 +1526,180 @@ function ReplicateSettings(): JSX.Element {
         </button>
       </div>
       {note && <p className="muted">{note}</p>}
+    </>
+  )
+}
+
+/**
+ * The trend radar: where it reads, when, and the app it reads through.
+ *
+ * The Reddit credentials need explaining rather than just asking for, because
+ * "create an app" sounds like far more than it is and the reason for it is not
+ * obvious — anonymous access simply stopped working.
+ */
+function RadarSettings(): JSX.Element {
+  const settings = useStore((s) => s.settings)
+  const update = useStore((s) => s.updateSettings)
+  const [hasCreds, setHasCreds] = useState(false)
+  const [id, setId] = useState('')
+  const [secret, setSecret] = useState('')
+  const [note, setNote] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [subs, setSubs] = useState(settings.radarSubreddits.join('\n'))
+  const [brief, setBrief] = useState(settings.radarBrief)
+
+  useEffect(() => {
+    void window.api.radar.hasCredentials().then(setHasCreds)
+  }, [])
+
+  async function save(): Promise<void> {
+    setBusy(true)
+    await window.api.radar.setCredentials({ clientId: id.trim(), clientSecret: secret.trim() })
+    const result = await window.api.radar.verify()
+    setBusy(false)
+    setHasCreds(result.ok)
+    if (result.ok) {
+      setId('')
+      setSecret('')
+    }
+    setNote(result.ok ? 'Reddit accepted the app.' : (result.error ?? 'Could not verify.'))
+  }
+
+  return (
+    <>
+      <p className="muted">
+        Reads the game-development subreddits once a day and hands what is moving to a
+        non-interactive Claude, which decides what is actually worth knowing — the two are not the
+        same thing, and sorting by upvotes gets you screenshots. Open it with{' '}
+        <b>📡 Radar</b> in the sidebar footer.
+      </p>
+
+      {!hasCreds && (
+        <p className="warn-note">
+          Reddit no longer serves its JSON to anonymous clients, so this needs an app of your own.
+          At <code>reddit.com/prefs/apps</code> press <b>create another app…</b>, choose{' '}
+          <b>script</b>, put <code>http://localhost</code> as the redirect, and copy the id and
+          secret in below. Two minutes, no cost.
+        </p>
+      )}
+
+      <Field label="App id" hint={hasCreds ? 'saved' : 'not set'}>
+        <input
+          className="mono"
+          placeholder={hasCreds ? '•••••••••• (replace)' : 'under the app name'}
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="App secret">
+        <div className="row">
+          <input
+            type="password"
+            className="mono"
+            placeholder={hasCreds ? '•••••••••• (replace)' : 'the secret beside it'}
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            autoComplete="off"
+          />
+          <button
+            className="btn btn--primary"
+            disabled={busy || !id.trim() || !secret.trim()}
+            onClick={() => void save()}
+          >
+            {busy ? 'Checking…' : 'Save'}
+          </button>
+        </div>
+      </Field>
+      {note && <p className="muted">{note}</p>}
+
+      <Field
+        label="Read daily at"
+        hint={settings.radarHour < 0 ? 'never' : `${String(settings.radarHour).padStart(2, '0')}:00`}
+      >
+        <input
+          type="range"
+          min={-1}
+          max={23}
+          value={settings.radarHour}
+          onChange={(e) => update({ radarHour: Number(e.target.value) }, false)}
+          onMouseUp={() => update({}, true)}
+        />
+      </Field>
+
+      <Field label="Look back" hint={`${settings.radarLookbackHours} hours`}>
+        <input
+          type="range"
+          min={12}
+          max={72}
+          step={6}
+          value={settings.radarLookbackHours}
+          onChange={(e) => update({ radarLookbackHours: Number(e.target.value) }, false)}
+          onMouseUp={() => update({}, true)}
+        />
+      </Field>
+
+      <Field label="Posts read per run" hint={String(settings.radarCandidates)}>
+        <input
+          type="range"
+          min={40}
+          max={200}
+          step={10}
+          value={settings.radarCandidates}
+          onChange={(e) => update({ radarCandidates: Number(e.target.value) }, false)}
+          onMouseUp={() => update({}, true)}
+        />
+      </Field>
+      <p className="muted">
+        Everything collected is ranked by how fast it is moving for its age; this is how many
+        survive that and get read properly. More is a better picture and a longer, dearer run.
+      </p>
+
+      <Field label="What to look for" stacked>
+        <textarea
+          className="triage-prompt"
+          rows={12}
+          spellCheck={false}
+          value={brief}
+          onChange={(e) => setBrief(e.target.value)}
+          onBlur={() => update({ radarBrief: brief })}
+        />
+      </Field>
+      <p className="muted">
+        The editorial brief, and the whole difference between a useful digest and a summary of
+        Reddit. It ships aimed at mechanics, systems and ideas worth borrowing, and deliberately
+        ignores funding, marketing and industry talk &mdash; rewrite it if you want something else.
+      </p>
+      <div className="row">
+        <button
+          className="btn"
+          onClick={() => {
+            setBrief(DEFAULT_RADAR_BRIEF)
+            update({ radarBrief: DEFAULT_RADAR_BRIEF })
+          }}
+        >
+          Reset the brief
+        </button>
+      </div>
+
+      <Field label="Subreddits" stacked>
+        <textarea
+          className="triage-prompt"
+          rows={8}
+          spellCheck={false}
+          value={subs}
+          onChange={(e) => setSubs(e.target.value)}
+          onBlur={() =>
+            update({
+              radarSubreddits: subs
+                .split(/[\s,]+/)
+                .map((s) => s.replace(/^\/?r\//, '').trim())
+                .filter(Boolean)
+            })
+          }
+        />
+      </Field>
+      <p className="muted">One per line. Leading <code>r/</code> is fine.</p>
     </>
   )
 }

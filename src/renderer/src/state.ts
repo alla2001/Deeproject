@@ -16,6 +16,7 @@ import type {
   TerminalConfig,
   TerminalAttention,
   TerminalStats,
+  SidebarGroup,
   TriageConfig
 } from '@shared/types'
 import {
@@ -36,11 +37,13 @@ export type Modal =
   | { kind: 'presets' }
   | { kind: 'embed' }
   | { kind: 'transfer' }
+  | { kind: 'group'; groupId?: string; projectId?: string }
   | null
 
 interface Store {
   ready: boolean
   projects: Project[]
+  groups: SidebarGroup[]
   terminals: TerminalConfig[]
   presets: LaunchPreset[]
   settings: AppSettings
@@ -87,6 +90,15 @@ interface Store {
   updateTriage(id: string, patch: Partial<TriageConfig>, immediate?: boolean): void
   removeProject(id: string): void
   moveProject(id: string, targetId: string, before: boolean): void
+  /** Make a group, optionally moving a project into it. Returns its id. */
+  createGroup(name: string, projectId?: string): string
+  renameGroup(id: string, name: string): void
+  /** Delete a group; its projects stay, ungrouped. */
+  deleteGroup(id: string): void
+  toggleGroup(id: string): void
+  moveGroup(id: string, targetId: string, before: boolean): void
+  /** Put a project in a group, or null to take it out. */
+  setProjectGroup(projectId: string, groupId: string | null): void
 
   createTerminal(input: {
     projectId: string
@@ -119,8 +131,17 @@ interface Store {
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
 function snapshot(): AppState {
-  const { projects, terminals, presets, settings, ideas, videos } = useStore.getState()
-  return { schemaVersion: SCHEMA_VERSION, projects, terminals, presets, settings, ideas, videos }
+  const { projects, groups, terminals, presets, settings, ideas, videos } = useStore.getState()
+  return {
+    schemaVersion: SCHEMA_VERSION,
+    projects,
+    groups,
+    terminals,
+    presets,
+    settings,
+    ideas,
+    videos
+  }
 }
 
 /**
@@ -164,6 +185,7 @@ function nextColor(index: number): string {
 export const useStore = create<Store>((set, get) => ({
   ready: false,
   projects: [],
+  groups: [],
   terminals: [],
   presets: [],
   settings: DEFAULT_SETTINGS,
@@ -207,6 +229,7 @@ export const useStore = create<Store>((set, get) => ({
       ])
     set({
       projects: [...state.projects].sort((a, b) => a.order - b.order),
+      groups: [...(state.groups ?? [])].sort((a, b) => a.order - b.order),
       terminals: state.terminals,
       presets: state.presets,
       settings: state.settings,
@@ -310,6 +333,7 @@ export const useStore = create<Store>((set, get) => ({
         backgroundBlur: 0,
         order: existing.length + i,
         collapsed: false,
+        groupId: null,
         createdAt: Date.now(),
         lastOpenedAt: null,
         rojo: { ...DEFAULT_ROJO, port },
@@ -393,8 +417,69 @@ export const useStore = create<Store>((set, get) => ({
     let to = list.findIndex((p) => p.id === targetId)
     if (to === -1) return
     if (!before) to += 1
-    list.splice(to, 0, moved)
+    // Dropping next to a project in another group is how you move it there.
+    const neighbour = list[before ? to : to - 1]
+    list.splice(to, 0, { ...moved, groupId: neighbour ? neighbour.groupId : moved.groupId })
     set({ projects: list.map((p, i) => ({ ...p, order: i })) })
+    persist()
+  },
+
+  createGroup(name, projectId) {
+    const id = crypto.randomUUID()
+    set((s) => ({
+      groups: [...s.groups, { id, name: name.trim() || 'Group', collapsed: false, order: s.groups.length }],
+      projects: projectId
+        ? s.projects.map((p) => (p.id === projectId ? { ...p, groupId: id } : p))
+        : s.projects
+    }))
+    persist()
+    return id
+  },
+
+  renameGroup(id, name) {
+    const next = name.trim()
+    if (!next) return
+    set((s) => ({ groups: s.groups.map((g) => (g.id === id ? { ...g, name: next } : g)) }))
+    persist()
+  },
+
+  deleteGroup(id) {
+    set((s) => ({
+      groups: s.groups.filter((g) => g.id !== id).map((g, i) => ({ ...g, order: i })),
+      projects: s.projects.map((p) => (p.groupId === id ? { ...p, groupId: null } : p))
+    }))
+    persist()
+  },
+
+  toggleGroup(id) {
+    set((s) => ({
+      groups: s.groups.map((g) => (g.id === id ? { ...g, collapsed: !g.collapsed } : g))
+    }))
+    persist()
+  },
+
+  moveGroup(id, targetId, before) {
+    if (id === targetId) return
+    const list = [...get().groups]
+    const from = list.findIndex((g) => g.id === id)
+    if (from === -1) return
+    const [moved] = list.splice(from, 1)
+    let to = list.findIndex((g) => g.id === targetId)
+    if (to === -1) return
+    if (!before) to += 1
+    list.splice(to, 0, moved)
+    set({ groups: list.map((g, i) => ({ ...g, order: i })) })
+    persist()
+  },
+
+  setProjectGroup(projectId, groupId) {
+    set((s) => ({
+      projects: s.projects.map((p) => (p.id === projectId ? { ...p, groupId } : p)),
+      // Moving a project into a closed group would hide it; open the group.
+      groups: groupId
+        ? s.groups.map((g) => (g.id === groupId ? { ...g, collapsed: false } : g))
+        : s.groups
+    }))
     persist()
   },
 
@@ -416,6 +501,7 @@ export const useStore = create<Store>((set, get) => ({
       command: input.command ?? null,
       presetId: input.presetId ?? null,
       shellId: input.shellId ?? get().settings.defaultShellId,
+      themeId: null,
       paused: false,
       createdAt: Date.now()
     }

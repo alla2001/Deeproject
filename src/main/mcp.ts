@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { app } from 'electron'
 import { loadState } from './store'
@@ -20,6 +20,19 @@ import {
 import { hasRobloxApiKey, uploadAsset } from './robloxAssets'
 import { generateImage, hasReplicateKey } from './replicate'
 import { isInside } from './files'
+import { armaAvailable, armaStatus, extract, findClass, listFiles, readFile, search } from './arma'
+import { callWorkbenchTool, WORKBENCH_TOOL_NAMES, WORKBENCH_TOOLS } from './workbench'
+import {
+  desktopClick,
+  desktopFocus,
+  desktopKey,
+  desktopMove,
+  desktopScroll,
+  desktopShot,
+  desktopType,
+  desktopWindows,
+  screenSize
+} from './desktop'
 
 /**
  * A tiny MCP server so a Claude session running in one of our terminals can
@@ -281,6 +294,138 @@ const TOOLS = [
     }
   },
   {
+    name: 'arma_sources',
+    description:
+      "Arma Reforger data on this machine: the base game ('vanilla') and every installed mod, read straight from their .pak archives. Call this first to see what exists. The other arma_ tools take one of these names as `source`; a partial mod name is enough.",
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'arma_find_class',
+    description:
+      "Where an Enforce script class is declared, and every `modded class` that overrides it — across the base game and all mods. Use this before writing or modding a class: it answers what the class is, which file defines it, and whether another mod already overrides it, which a text search cannot tell you cleanly.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Exact class name, e.g. SCR_CharacterControllerComponent.' },
+        source: { type: 'string', description: 'vanilla, mods, a mod folder name (partial is fine), or omit for everything.' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'arma_search',
+    description:
+      "Search inside the game's and mods' files, grep-style. Case-insensitive; literal unless regex is true. By default searches scripts (.c), configs (.conf) and prefabs (.et) — pass exts to change that, or [\"*\"] for every text format. Narrow with path_filter (e.g. \"scripts/Game/Character\") when you know the area; the base game alone is about 6,000 scripts.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pattern: { type: 'string' },
+        regex: { type: 'boolean' },
+        source: { type: 'string', description: 'vanilla, mods, a mod folder name (partial is fine), or omit for everything.' },
+        exts: { type: 'array', items: { type: 'string' }, description: 'e.g. [".c"] or [".et", ".conf"].' },
+        path_filter: { type: 'string', description: 'Only files whose path contains this.' },
+        context: { type: 'number', description: 'Lines of context either side, up to 10. Default 0.' },
+        max_results: { type: 'number', description: 'Default 100, up to 1000.' }
+      },
+      required: ['pattern']
+    }
+  },
+  {
+    name: 'arma_read_file',
+    description:
+      "Read a text file from the game or a mod — a script, prefab, config, layout. Paths are as the game references them, e.g. scripts/Game/Character/SCR_CharacterControllerComponent.c; a trailing part of the path is enough if it is unique. Without a source, the base game is checked first and the reply lists every other source with the same path, which is how you spot a mod replacing a file. Long files come back 2000 lines at a time; use from_line/to_line for the rest.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string' },
+        source: { type: 'string', description: 'vanilla, mods, a mod folder name (partial is fine), or omit for everything.' },
+        from_line: { type: 'number' },
+        to_line: { type: 'number' }
+      },
+      required: ['path']
+    }
+  },
+  {
+    name: 'arma_list_files',
+    description: 'List files in the game or a mod whose path contains filter — for finding what exists in an area, e.g. filter "Prefabs/Weapons/Rifles".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        filter: { type: 'string' },
+        source: { type: 'string', description: 'vanilla, mods, a mod folder name (partial is fine), or omit for everything.' },
+        limit: { type: 'number', description: 'Default 500.' }
+      },
+      required: ['filter']
+    }
+  },
+  {
+    name: 'arma_extract',
+    description:
+      "Copy files out of one source into this project, keeping their paths — for binary assets (models, textures) or a batch of files to work on locally. Reading text does not need this; use arma_read_file.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        source: { type: 'string', description: 'One source: vanilla or a mod name.' },
+        filter: { type: 'string', description: 'Files whose path contains this.' },
+        into: { type: 'string', description: 'Folder inside the project. Default "arma-extracted".' }
+      },
+      required: ['source', 'filter']
+    }
+  },
+  {
+    name: 'desktop_screenshot',
+    description:
+      "A picture of the whole screen, with its pixel size. Take one before clicking anything: coordinates are in screen pixels and this is how you find out where things actually are.",
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'desktop_click',
+    description:
+      "Click at a point on screen. Take a desktop_screenshot first and read the coordinates off it — clicking a remembered position is how these go wrong.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        x: { type: 'number' },
+        y: { type: 'number' },
+        button: { type: 'string', description: 'left, right or middle. Defaults to left.' },
+        double: { type: 'boolean' }
+      },
+      required: ['x', 'y']
+    }
+  },
+  {
+    name: 'desktop_move',
+    description: 'Move the pointer without clicking, to hover something.',
+    inputSchema: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] }
+  },
+  {
+    name: 'desktop_type',
+    description:
+      "Type text into whatever has keyboard focus. Sent as literal characters, so it does not depend on the keyboard layout. Click the field first.",
+    inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }
+  },
+  {
+    name: 'desktop_key',
+    description:
+      'Press a key or a chord: "enter", "tab", "escape", "ctrl+s", "alt+tab", "ctrl+shift+n". For literal text use desktop_type instead.',
+    inputSchema: { type: 'object', properties: { keys: { type: 'string' } }, required: ['keys'] }
+  },
+  {
+    name: 'desktop_scroll',
+    description: 'Scroll the window under the pointer. Positive is up, negative is down, in notches.',
+    inputSchema: { type: 'object', properties: { amount: { type: 'number' } }, required: ['amount'] }
+  },
+  {
+    name: 'desktop_windows',
+    description: "Every visible window, with its handle, title, program, and which one currently holds the keyboard. Use it to find the app you mean before focusing it, and to confirm afterwards that focus actually moved.",
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'desktop_focus',
+    description: 'Bring a window to the front by the handle from desktop_windows, so your clicks and keys reach it. It reports failure honestly: Windows can refuse to move the foreground, and typing into a window that is not in front goes to whatever is. If it fails, ask the person to click the window once.',
+    inputSchema: { type: 'object', properties: { hwnd: { type: 'number' } }, required: ['hwnd'] }
+  },
+  {
     name: 'create_task_from_report',
     description:
       "Copy a Discord bug report onto this project's Notion board as a task. The report's full text, author, attachments and Discord link are carried into the task body, so the task stands on its own. Pass status/values to classify it at the same time — the forum's tags do not map onto the board's columns by themselves.",
@@ -307,7 +452,8 @@ const TOOLS = [
       },
       required: ['id']
     }
-  }
+  },
+  ...WORKBENCH_TOOLS
 ]
 
 /**
@@ -350,6 +496,66 @@ function ignoredNote(ignored: string[] | undefined): string {
  */
 const WRITES_TO_DISCORD = new Set(['create_bug_report', 'reply_to_bug_report', 'update_bug_report'])
 
+/**
+ * Tools a session only gets when the URL it was handed says so.
+ *
+ * The project tools are safe to give every session: they touch a board, a
+ * forum, a folder you chose. Desktop control is not in that category — it is
+ * the whole machine — so it is not offered unless the config file the session
+ * was launched with carries the grant, and the unattended agents are never
+ * launched with one. The browser follows the same rule by other means: it is
+ * Playwright's own server, which is either in a session's config or not.
+ */
+/** Offered only on a machine that has the game or its mods. */
+const ARMA_TOOLS = new Set([
+  'arma_sources',
+  'arma_find_class',
+  'arma_search',
+  'arma_read_file',
+  'arma_list_files',
+  'arma_extract'
+])
+
+const DESKTOP_TOOLS = new Set([
+  'desktop_screenshot',
+  'desktop_click',
+  'desktop_move',
+  'desktop_type',
+  'desktop_key',
+  'desktop_scroll',
+  'desktop_windows',
+  'desktop_focus'
+])
+
+/** What a request is allowed to reach, parsed from its URL. */
+export interface Grants {
+  draft: boolean
+  desktop: boolean
+}
+
+const NO_GRANTS: Grants = { draft: false, desktop: false }
+
+/** Tools this request may see at all. */
+function visibleTools(grants: Grants): typeof TOOLS {
+  return TOOLS.filter((t) => {
+    if (DESKTOP_TOOLS.has(t.name)) return grants.desktop
+    if (ARMA_TOOLS.has(t.name) || WORKBENCH_TOOL_NAMES.has(t.name)) return armaAvailable()
+    if (grants.draft && WRITES_TO_DISCORD.has(t.name)) return false
+    return true
+  })
+}
+
+/** Why a call is being refused, or null when it may proceed. */
+function refuse(name: string, grants: Grants): string | null {
+  if (DESKTOP_TOOLS.has(name) && !grants.desktop) {
+    return "This session was not given desktop control. Turn it on in Deeproject under Settings → Agent tools, then start a new terminal."
+  }
+  if (grants.draft && WRITES_TO_DISCORD.has(name)) {
+    return "This session may not write to Discord. Put what you found on the Notion board instead — a person decides what the reporter is told."
+  }
+  return null
+}
+
 let server: Server | null = null
 let port = 0
 let secret = ''
@@ -388,19 +594,145 @@ function textResult(payload: unknown, isError = false): Record<string, unknown> 
   return { content: [{ type: 'text', text }], isError }
 }
 
+/** A PNG as an MCP image block, which Claude Code renders and can look at. */
+function imageResult(png: Buffer, note: string): Record<string, unknown> {
+  return {
+    content: [
+      { type: 'text', text: note },
+      { type: 'image', data: png.toString('base64'), mimeType: 'image/png' }
+    ]
+  }
+}
+
+/**
+ * The tools that act on this machine rather than on a project.
+ *
+ * Split out because they share nothing with the rest: no project, no token,
+ * no board. Returns null when the name is not one of these, so the caller
+ * carries on down the project path.
+ */
+async function callAgentTool(
+  name: string,
+  args: Record<string, unknown>
+): Promise<Record<string, unknown> | null> {
+  const str = (k: string): string => (typeof args[k] === 'string' ? (args[k] as string) : '')
+  const num = (k: string): number | null =>
+    typeof args[k] === 'number' ? (args[k] as number) : null
+
+  switch (name) {
+    case 'arma_sources': {
+      const status = armaStatus()
+      return textResult({
+        ...status,
+        note: 'Pass "vanilla", "mods", or one of these ids as `source`. Partial mod names work.'
+      })
+    }
+    case 'arma_find_class': {
+      const result = findClass(str('name'), str('source') || undefined)
+      if ('error' in result) return textResult(result.error, true)
+      if (!result.hits.length) {
+        return textResult(`No declaration of ${str('name')} found. Check the spelling, or use arma_search for a partial name.`)
+      }
+      return textResult(result)
+    }
+    case 'arma_search': {
+      const result = search({
+        pattern: str('pattern'),
+        regex: args.regex === true,
+        source: str('source') || undefined,
+        exts: Array.isArray(args.exts) ? (args.exts as unknown[]).map(String) : undefined,
+        pathFilter: str('path_filter') || undefined,
+        context: num('context') ?? undefined,
+        maxResults: num('max_results') ?? undefined
+      })
+      return 'error' in result ? textResult(result.error, true) : textResult(result)
+    }
+    case 'arma_read_file': {
+      const result = readFile(
+        str('source') || undefined,
+        str('path'),
+        num('from_line') ?? undefined,
+        num('to_line') ?? undefined
+      )
+      if ('error' in result) return textResult(result, true)
+      const header = [
+        `${result.source}: ${result.path} (lines ${result.from}-${result.to} of ${result.lines})`,
+        result.alsoIn.length ? `Also present in: ${result.alsoIn.join(', ')}` : null,
+        result.to < result.lines ? `More follows; ask again with from_line: ${result.to + 1}.` : null
+      ]
+        .filter(Boolean)
+        .join('\n')
+      return textResult(`${header}\n\n${result.text}`)
+    }
+    case 'arma_list_files': {
+      const result = listFiles(str('source') || undefined, str('filter'), num('limit') ?? undefined)
+      return 'error' in result ? textResult(result.error, true) : textResult(result)
+    }
+
+    case 'desktop_screenshot': {
+      const result = await desktopShot()
+      if (!result.ok || !result.png) return textResult(result.error ?? 'Failed.', true)
+      return imageResult(
+        result.png,
+        `The screen is ${screenSize().width}x${screenSize().height} pixels; this image is ${result.width}x${result.height}, so multiply any coordinate you read off it by ${(screenSize().width / (result.width ?? 1)).toFixed(3)}.`
+      )
+    }
+    case 'desktop_click': {
+      const button = str('button')
+      const result = desktopClick(
+        num('x'),
+        num('y'),
+        button === 'right' || button === 'middle' ? button : 'left',
+        args.double === true
+      )
+      return result.ok ? textResult('Clicked.') : textResult(result.error ?? 'Failed.', true)
+    }
+    case 'desktop_move': {
+      const result = desktopMove(num('x') ?? 0, num('y') ?? 0)
+      return result.ok ? textResult('Moved.') : textResult(result.error ?? 'Failed.', true)
+    }
+    case 'desktop_type': {
+      const result = desktopType(str('text'))
+      return result.ok
+        ? textResult(`Typed ${result.typed} characters.`)
+        : textResult(result.error ?? 'Failed.', true)
+    }
+    case 'desktop_key': {
+      const result = desktopKey(str('keys'))
+      return result.ok ? textResult('Pressed.') : textResult(result.error ?? 'Failed.', true)
+    }
+    case 'desktop_scroll': {
+      const result = desktopScroll(num('amount') ?? 0)
+      return result.ok ? textResult('Scrolled.') : textResult(result.error ?? 'Failed.', true)
+    }
+    case 'desktop_windows':
+      return textResult(desktopWindows())
+    case 'desktop_focus': {
+      const result = desktopFocus(num('hwnd') ?? 0)
+      return result.ok ? textResult('Focused.') : textResult(result.error ?? 'Failed.', true)
+    }
+    default:
+      return null
+  }
+}
+
 async function callTool(
   projectId: string,
   name: string,
   args: Record<string, unknown>,
-  draft = false
+  grants: Grants = NO_GRANTS
 ): Promise<Record<string, unknown>> {
   // Enforced here rather than asked for in the prompt: a model can talk itself
   // out of an instruction, not out of a refusal.
-  if (draft && WRITES_TO_DISCORD.has(name)) {
-    return textResult(
-      'This session may not write to Discord. Put what you found on the Notion board instead — a person decides what the reporter is told.',
-      true
-    )
+  const refusal = refuse(name, grants)
+  if (refusal) return textResult(refusal, true)
+
+  const agentTool = await callAgentTool(name, args)
+  if (agentTool) return agentTool
+
+  if (WORKBENCH_TOOL_NAMES.has(name)) {
+    const project = loadState().projects.find((p) => p.id === projectId)
+    return callWorkbenchTool(name, args, project?.path, textResult)
   }
 
   if (name === 'generate_image') {
@@ -444,6 +776,20 @@ async function callTool(
       // upload_roblox_asset.
       note: 'Saved into the project. Pass one of these paths to upload_roblox_asset to get an rbxassetid://.'
     })
+  }
+
+  if (name === 'arma_extract') {
+    const project = loadState().projects.find((p) => p.id === projectId)
+    if (!project) return textResult('That project no longer exists.', true)
+    const folder = typeof args.into === 'string' && args.into.trim() ? args.into.trim() : 'arma-extracted'
+    const outDir = isAbsolute(folder) ? folder : join(project.path, folder)
+    if (!isInside(project.path, outDir)) return textResult('That folder is outside the project.', true)
+    const result = extract(
+      typeof args.source === 'string' ? args.source : undefined,
+      typeof args.filter === 'string' ? args.filter : '',
+      outDir
+    )
+    return 'error' in result ? textResult(result.error, true) : textResult(result)
   }
 
   if (name === 'upload_roblox_asset') {
@@ -744,7 +1090,7 @@ async function callTool(
 async function handleRpc(
   projectId: string,
   message: JsonRpcRequest,
-  draft = false
+  grants: Grants = NO_GRANTS
 ): Promise<Record<string, unknown> | null> {
   const { method, id } = message
   // Notifications carry no id and expect no response.
@@ -778,14 +1124,14 @@ async function handleRpc(
     case 'tools/list':
       // A withheld tool is not advertised either. Offering an ability that will
       // be refused just spends a turn discovering the refusal.
-      return reply({ tools: draft ? TOOLS.filter((t) => !WRITES_TO_DISCORD.has(t.name)) : TOOLS })
+      return reply({ tools: visibleTools(grants) })
 
     case 'tools/call': {
       const name = message.params?.name as string
       const args = (message.params?.arguments as Record<string, unknown>) ?? {}
       if (!name) return fail(-32602, 'Missing tool name')
       try {
-        return reply(await callTool(projectId, name, args, draft))
+        return reply(await callTool(projectId, name, args, grants))
       } catch (err) {
         const text = err instanceof Error ? err.message : String(err)
         return reply(textResult(text, true))
@@ -829,7 +1175,13 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const projectId = match[1]
   // A triage run is handed a different URL, and that is what decides whether
   // it may talk to the reporters.
-  const draft = url.searchParams.get('mode') === 'draft'
+  // The URL is the capability: a session can only use what the config file it
+  // was launched with points at, and it cannot edit that file into more.
+  const granted = new Set((url.searchParams.get('grant') ?? '').split(',').filter(Boolean))
+  const grants: Grants = {
+    draft: url.searchParams.get('mode') === 'draft',
+    desktop: granted.has('desktop')
+  }
 
   if (req.method === 'DELETE') {
     res.writeHead(200).end()
@@ -853,7 +1205,7 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const batch = Array.isArray(parsed) ? parsed : [parsed]
   const responses: Record<string, unknown>[] = []
   for (const message of batch) {
-    const response = await handleRpc(projectId, message, draft)
+    const response = await handleRpc(projectId, message, grants)
     if (response) responses.push(response)
   }
 
@@ -907,27 +1259,116 @@ export function stopMcpServer(): void {
 }
 
 /** Write (and return) the --mcp-config file for one project. */
-export function writeConfig(projectId: string, draft = false): string {
+/**
+ * Write the --mcp-config a session is launched with.
+ *
+ * The grants live in the URL rather than in the file as a flag, because the
+ * server reads the URL and the session cannot rewrite what the server sees.
+ * Each grant set gets its own file so a run never picks up another one's.
+ */
+/** What a config file hands a session, beyond the project tools. */
+export interface SessionGrants extends Partial<Grants> {
+  /** Add Playwright's browser server alongside ours. */
+  browser?: boolean
+}
+
+/**
+ * Playwright MCP, pinned.
+ *
+ * Pinned rather than `@latest` so a session never starts on a version nobody
+ * has run here, and so npx resolves it from its cache instead of asking the
+ * registry every time a terminal opens. Bump it deliberately.
+ */
+const PLAYWRIGHT_MCP = '@playwright/mcp@0.0.82'
+
+/**
+ * Which installed browser Playwright should drive.
+ *
+ * Playwright can fetch its own Chromium, but that is a few hundred megabytes
+ * downloaded on some session's first click. Chrome is usually already here, and
+ * Edge always is on Windows, so one of those is used as installed.
+ */
+function playwrightBrowser(): 'chrome' | 'msedge' {
+  const roots = [
+    process.env['PROGRAMFILES'],
+    process.env['PROGRAMFILES(X86)'],
+    process.env['LOCALAPPDATA']
+  ]
+  const chrome = roots.some(
+    (r) => r && existsSync(join(r, 'Google', 'Chrome', 'Application', 'chrome.exe'))
+  )
+  return chrome ? 'chrome' : 'msedge'
+}
+
+/**
+ * The browser server entry for a session's config.
+ *
+ * - `--isolated` keeps the profile in memory. The agent starts signed out of
+ *   everything and none of your own sign-ins are reachable from it; it also
+ *   means two sessions browsing at once do not fight over one profile lock.
+ * - Headed, so there is a window to watch.
+ * - Screenshots go under the app's data folder rather than the project, so a
+ *   session looking at a page does not leave images in the repository.
+ * - `cmd /c` because Claude Code spawns stdio servers without a shell, and on
+ *   Windows `npx` is a batch file that only a shell can run.
+ */
+function playwrightServer(): Record<string, unknown> {
+  const out = join(app.getPath('userData'), 'playwright')
+  mkdirSync(out, { recursive: true })
+  return {
+    type: 'stdio',
+    command: 'cmd',
+    args: [
+      '/c',
+      'npx',
+      '-y',
+      PLAYWRIGHT_MCP,
+      '--browser',
+      playwrightBrowser(),
+      '--isolated',
+      '--output-dir',
+      out
+    ]
+  }
+}
+
+export function writeConfig(projectId: string, grants: SessionGrants = {}): string {
   const dir = join(app.getPath('userData'), 'mcp')
   mkdirSync(dir, { recursive: true })
-  const file = join(dir, `${projectId}${draft ? '-draft' : ''}.json`)
-  const config = {
-    mcpServers: {
-      'deeproject-tasks': {
-        type: 'http',
-        url: `http://127.0.0.1:${port}/mcp/${projectId}${draft ? '?mode=draft' : ''}`,
-        headers: { Authorization: `Bearer ${secret}` }
-      }
+
+  const params = new URLSearchParams()
+  if (grants.draft) params.set('mode', 'draft')
+  if (grants.desktop) params.set('grant', 'desktop')
+
+  const suffix = [
+    grants.draft ? 'draft' : null,
+    grants.browser ? 'browser' : null,
+    grants.desktop ? 'desktop' : null
+  ]
+    .filter(Boolean)
+    .join('-')
+  const file = join(dir, `${projectId}${suffix ? `-${suffix}` : ''}.json`)
+  const query = params.toString()
+  const servers: Record<string, unknown> = {
+    'deeproject-tasks': {
+      type: 'http',
+      url: `http://127.0.0.1:${port}/mcp/${projectId}${query ? `?${query}` : ''}`,
+      headers: { Authorization: `Bearer ${secret}` }
     }
   }
-  writeFileSync(file, JSON.stringify(config, null, 2), 'utf8')
+  if (grants.browser) servers['playwright'] = playwrightServer()
+  writeFileSync(file, JSON.stringify({ mcpServers: servers }, null, 2), 'utf8')
   return file
 }
 
 /** True when this project has anything for an agent to reach. */
 export function hasIntegrations(projectId: string): boolean {
   return Boolean(
-    targetFor(projectId) || forumFor(projectId) || hasRobloxApiKey() || hasReplicateKey()
+    targetFor(projectId) ||
+      forumFor(projectId) ||
+      hasRobloxApiKey() ||
+      hasReplicateKey() ||
+      armaAvailable()
   )
 }
 
@@ -948,17 +1389,32 @@ export function augmentClaudeCommand(command: string | null, projectId: string |
   // Already wired up by the user; don't fight their flags.
   if (/--mcp-config\b/.test(command)) return command
   // Attach if any integration is usable for this project.
+  /*
+    Browser and desktop control are granted here and only here — to a terminal
+    a person opened and is sitting in front of. The triage watcher and the
+    radar build their own config and never ask for either, so a run that fires
+    on a timer at three in the morning cannot reach the mouse.
+  */
+  const settings = loadState().settings
+  const grants: SessionGrants = {
+    browser: settings.browserToolsEnabled === true,
+    desktop: settings.desktopToolsEnabled === true
+  }
+
   if (
     !targetFor(projectId) &&
     !forumFor(projectId) &&
     !hasRobloxApiKey() &&
-    !hasReplicateKey()
+    !hasReplicateKey() &&
+    !armaAvailable() &&
+    !grants.browser &&
+    !grants.desktop
   ) {
     return command
   }
 
   try {
-    const file = writeConfig(projectId)
+    const file = writeConfig(projectId, grants)
     return `${command} --mcp-config "${file}"`
   } catch (err) {
     console.error('[mcp] could not write config', err)

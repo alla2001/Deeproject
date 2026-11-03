@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { IDockviewPanelProps } from 'dockview'
 import { useStore } from '../state'
-import { ensureTheme, monaco } from '../lib/monaco'
+import { applyEditorTheme, ensureTheme, monaco } from '../lib/monaco'
+import { appTheme, terminalTheme } from '@shared/themes'
 import {
   getModel,
   getViewState,
@@ -33,6 +34,15 @@ export function EditorPanel(props: IDockviewPanelProps<EditorPanelParams>): JSX.
   }, [projectId, root, filePath])
 
   // Create the editor once the model exists.
+  // Monaco has one theme for every editor, so re-defining it here re-colours
+  // all of them at once.
+  useEffect(() => {
+    applyEditorTheme(
+      appTheme(settings.appTheme),
+      terminalTheme(null, settings.terminalTheme, settings.appTheme)
+    )
+  }, [settings.appTheme, settings.terminalTheme])
+
   useEffect(() => {
     const host = hostRef.current
     const model = getModel(key)

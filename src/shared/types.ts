@@ -38,6 +38,8 @@ export interface Project {
   backgroundBlur: number
   order: number
   collapsed: boolean
+  /** The sidebar group this project sits in, or null for none. */
+  groupId: string | null
   createdAt: number
   lastOpenedAt: number | null
   /** Rojo dev-server configuration for this folder. */
@@ -210,6 +212,8 @@ export interface TerminalConfig {
   command: string | null
   presetId: string | null
   shellId: string | null
+  /** Terminal colour theme for this tab only; null follows Settings. */
+  themeId: string | null
   /**
    * Paused terminals keep their tab and settings but hold no process and no
    * xterm instance, so they cost nothing until resumed.
@@ -230,6 +234,10 @@ export interface AppSettings {
   autoStartTerminals: boolean
   confirmOnCloseRunning: boolean
   sidebarWidth: number
+  /** App colour theme id; see shared/themes.ts. */
+  appTheme: string
+  /** Terminal colour theme id, or 'match' to pair with the app theme. */
+  terminalTheme: string
   sidebarVisible: boolean
   copyOnSelect: boolean
   rightClickPaste: boolean
@@ -268,6 +276,20 @@ export interface AppSettings {
    * to change rather than a rebuild.
    */
   imageModel: string
+  /**
+   * Give interactive Claude sessions a browser they can drive, shown in a
+   * panel. Never given to the unattended agents, whatever this says.
+   */
+  browserToolsEnabled: boolean
+  /**
+   * Give interactive sessions the mouse, keyboard and screen. Off by default,
+   * and it still needs arming per run — see `armDesktop`.
+   */
+  desktopToolsEnabled: boolean
+  /** Arma Reforger install folder. Empty means find it through Steam. */
+  armaGamePath: string
+  /** Folder holding downloaded mods. Empty means the usual one under Documents. */
+  armaModsPath: string
   /** What the radar is looking for. The editorial brief, in full. */
   radarBrief: string
   /** Read these subreddits for the trend radar. */
@@ -369,10 +391,19 @@ export interface SavedVideo {
  * in a separate file because the main process writes those, and sharing one
  * file would let the two sides clobber each other.
  */
+/** A folder in the sidebar that projects are grouped into. */
+export interface SidebarGroup {
+  id: string
+  name: string
+  collapsed: boolean
+  order: number
+}
+
 export interface AppState {
   /** Bumped when a one-shot data migration is added; see store.ts. */
   schemaVersion: number
   projects: Project[]
+  groups: SidebarGroup[]
   terminals: TerminalConfig[]
   presets: LaunchPreset[]
   settings: AppSettings
@@ -649,6 +680,23 @@ export interface RadarRun {
   /** What it is doing now, so the panel can say so while it works. */
   note: string
   error: string | null
+}
+
+/** What the Arma Reforger tools can see on this machine. */
+export interface ArmaStatus {
+  gameDir: string | null
+  modsDirs: string[]
+  sources: { id: string; kind: 'vanilla' | 'mod'; paks: number; megabytes: number }[]
+}
+
+/** A window on this machine, as desktop control sees it. */
+export interface DesktopWindow {
+  hwnd: number
+  title: string
+  exe: string
+  className: string
+  /** Whether this window currently holds the keyboard. */
+  focused: boolean
 }
 
 /** A top-level window on this machine, as offered by the embed picker. */

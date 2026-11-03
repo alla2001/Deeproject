@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppState,
+  ArmaStatus,
   BundleSummary,
   DiscordBoard,
   DiscordDetail,
@@ -259,6 +260,17 @@ const api = {
     modelNeedsOpenAiKey: (model: string): Promise<boolean> =>
       ipcRenderer.invoke('replicate:modelNeedsOpenAiKey', model)
   },
+  /** Mouse, keyboard and screen. Armed per run, never persisted. */
+  desktop: {
+    arm: (on: boolean): Promise<boolean> => ipcRenderer.invoke('desktop:arm', on),
+    armed: (): Promise<boolean> => ipcRenderer.invoke('desktop:armed'),
+    available: (): Promise<string | null> => ipcRenderer.invoke('desktop:available'),
+    onArmed: (cb: (armed: boolean) => void): (() => void) => on('desktop:armed', cb)
+  },
+  /** What the Arma Reforger tools can see: the game and its mods. */
+  arma: {
+    status: (): Promise<ArmaStatus> => ipcRenderer.invoke('arma:status')
+  },
   /** The daily read of what game developers are talking about. */
   radar: {
     list: (): Promise<RadarDigest[]> => ipcRenderer.invoke('radar:list'),
@@ -299,6 +311,11 @@ const api = {
       detail?: string
       confirmLabel?: string
     }): Promise<boolean> => ipcRenderer.invoke('dialog:confirm', opts)
+  },
+  /** The window frame Windows draws around the page. */
+  chrome: {
+    set: (background: string, symbols: string): void =>
+      ipcRenderer.send('window:chrome', { background, symbols })
   },
   sys: {
     reveal: (path: string): Promise<boolean> => ipcRenderer.invoke('sys:reveal', path),

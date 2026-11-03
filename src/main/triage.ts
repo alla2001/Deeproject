@@ -174,7 +174,7 @@ class TriageWatcher extends EventEmitter {
     this.push(entry)
 
     const prompt = project.triage.prompt.replaceAll('{id}', reportId)
-    const config = writeConfig(project.id, project.triage.draft)
+    const config = writeConfig(project.id, { draft: project.triage.draft })
 
     // cmd.exe, like every other terminal here: the CLI is a .cmd shim that
     // node cannot spawn directly. The prompt goes on stdin rather than the

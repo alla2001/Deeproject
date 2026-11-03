@@ -87,6 +87,7 @@ let windowFile: JsonFile<WindowBounds>
 const EMPTY_STATE: AppState = {
   schemaVersion: SCHEMA_VERSION,
   projects: [],
+  groups: [],
   terminals: [],
   presets: BUILTIN_PRESETS,
   settings: DEFAULT_SETTINGS,
@@ -103,6 +104,7 @@ function migrate(raw: Partial<AppState> | null): AppState {
   const state: AppState = {
     schemaVersion: SCHEMA_VERSION,
     projects: Array.isArray(raw?.projects) ? raw!.projects : [],
+    groups: Array.isArray(raw?.groups) ? raw!.groups : [],
     terminals: Array.isArray(raw?.terminals) ? raw!.terminals : [],
     presets: Array.isArray(raw?.presets) ? raw!.presets : [],
     settings: { ...DEFAULT_SETTINGS, ...(raw?.settings ?? {}) },
@@ -110,7 +112,35 @@ function migrate(raw: Partial<AppState> | null): AppState {
     videos: Array.isArray(raw?.videos) ? raw!.videos.map(normalizeVideo) : []
   }
 
+  state.groups = state.groups
+    .filter((g) => g && typeof g.id === 'string')
+    .map((g, i) => ({
+      id: g.id,
+      name: typeof g.name === 'string' && g.name.trim() ? g.name.trim() : 'Group',
+      collapsed: g.collapsed === true,
+      order: typeof g.order === 'number' ? g.order : i
+    }))
+
+  // A short-lived build grouped projects by a name stored on each one; turn
+  // those names into real groups so nothing grouped then comes back loose.
+  const rawProjects = state.projects as (Partial<Project> & { group?: unknown })[]
+  for (const rp of rawProjects) {
+    if (rp.groupId || typeof rp.group !== 'string' || !rp.group.trim()) continue
+    const name = rp.group.trim()
+    let g = state.groups.find((x) => x.name === name)
+    if (!g) {
+      g = { id: crypto.randomUUID(), name, collapsed: false, order: state.groups.length }
+      state.groups.push(g)
+    }
+    rp.groupId = g.id
+  }
+
   state.projects = state.projects.map((p, i) => normalizeProject(p, i))
+  // A project pointing at a group that no longer exists is simply ungrouped.
+  const groupIds = new Set(state.groups.map((g) => g.id))
+  state.projects = state.projects.map((p) =>
+    p.groupId && !groupIds.has(p.groupId) ? { ...p, groupId: null } : p
+  )
   const projectIds = new Set(state.projects.map((p) => p.id))
   state.terminals = state.terminals
     .filter((t) => t && projectIds.has(t.projectId))
@@ -154,6 +184,7 @@ function normalizeProject(p: Partial<Project>, index: number): Project {
     backgroundBlur: p.backgroundBlur ?? 0,
     order: typeof p.order === 'number' ? p.order : index,
     collapsed: p.collapsed ?? false,
+    groupId: typeof p.groupId === 'string' && p.groupId ? p.groupId : null,
     createdAt: p.createdAt ?? Date.now(),
     lastOpenedAt: p.lastOpenedAt ?? null,
     rojo: { ...DEFAULT_ROJO, ...(p.rojo ?? {}) },
@@ -209,6 +240,7 @@ function normalizeTerminal(t: Partial<TerminalConfig>): TerminalConfig {
     command: t.command ?? null,
     presetId: t.presetId ?? null,
     shellId: t.shellId ?? null,
+    themeId: typeof t.themeId === 'string' ? t.themeId : null,
     paused: t.paused ?? false,
     createdAt: t.createdAt ?? Date.now()
   }

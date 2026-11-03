@@ -1,3 +1,4 @@
+import { terminalTheme } from '@shared/themes'
 import { Terminal, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -28,37 +29,29 @@ export interface TerminalEntry {
 
 const registry = new Map<string, TerminalEntry>()
 
-const BASE_THEME: ITheme = {
-  foreground: '#d7dce5',
-  background: '#0d1017',
-  selectionBackground: '#2c3a55',
-  selectionForeground: '#ffffff',
-  black: '#20242e',
-  red: '#f4707f',
-  green: '#7ddb8c',
-  yellow: '#f0c674',
-  blue: '#7aa6f0',
-  magenta: '#c792ea',
-  cyan: '#5fd7d7',
-  white: '#c6ccd8',
-  brightBlack: '#4b5364',
-  brightRed: '#ff8b98',
-  brightGreen: '#9ff0ac',
-  brightYellow: '#ffdd8f',
-  brightBlue: '#9ec1ff',
-  brightMagenta: '#e0b0ff',
-  brightCyan: '#89f0f0',
-  brightWhite: '#f2f5fa'
+/**
+ * The xterm theme for one terminal: its palette from the theme settings, with
+ * the tab's own accent as the cursor so each terminal stays recognisable.
+ */
+function buildTheme(config: TerminalConfig, settings: AppSettings, transparent: boolean): ITheme {
+  const { colors } = terminalTheme(config.themeId, settings.terminalTheme, settings.appTheme)
+  return {
+    ...colors,
+    background: transparent ? 'rgba(0,0,0,0)' : colors.background,
+    cursor: config.color || colors.cursor,
+    cursorAccent: colors.background,
+    selectionForeground: undefined,
+    // Over a background image the solid selection colour would blot out the
+    // picture, so it is made see-through there.
+    selectionBackground: transparent ? withAlpha(colors.selectionBackground, 0.6) : colors.selectionBackground
+  }
 }
 
-function buildTheme(accent: string, transparent: boolean): ITheme {
-  return {
-    ...BASE_THEME,
-    background: transparent ? 'rgba(0,0,0,0)' : BASE_THEME.background,
-    cursor: accent,
-    cursorAccent: '#0d1017',
-    selectionBackground: transparent ? 'rgba(120,140,190,0.45)' : BASE_THEME.selectionBackground
-  }
+function withAlpha(hex: string, alpha: number): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!m) return hex
+  const n = parseInt(m[1], 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
 }
 
 function hasBackground(config: TerminalConfig, settings: AppSettings): boolean {
@@ -91,7 +84,7 @@ export function getOrCreate(config: TerminalConfig, settings: AppSettings): Term
     scrollback: settings.scrollback,
     drawBoldTextInBrightColors: true,
     macOptionIsMeta: false,
-    theme: buildTheme(config.color, transparent),
+    theme: buildTheme(config, settings, transparent),
     windowsPty: { backend: 'conpty' }
   })
 
@@ -266,7 +259,7 @@ export function applyConfig(
       loadWebgl(entry)
     }
   }
-  term.options.theme = buildTheme(config.color, transparent)
+  term.options.theme = buildTheme(config, settings, transparent)
   safeFit(entry)
 }
 

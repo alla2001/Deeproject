@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Project, TerminalConfig } from '@shared/types'
+import type { Project, SidebarGroup, TerminalConfig } from '@shared/types'
 import { useStore } from '../state'
 import { useMenu, type MenuItem } from './ContextMenu'
 import {
@@ -203,6 +203,8 @@ function ProjectGroup({
     : terminals
   const collapsed = project.collapsed && !filter
 
+  const setProjectGroup = useStore((s) => s.setProjectGroup)
+  const groups = useStore((s) => s.groups)
   const menuItems: MenuItem[] = [
     // Every preset lives here now that the row only has a single ＋ button.
     ...presets.map((preset) => ({
@@ -216,6 +218,21 @@ function ProjectGroup({
       hint: 'look, Rojo, Roblox, tasks',
       onClick: () => setModal({ kind: 'project', projectId: project.id })
     },
+    { separator: true },
+    ...groups
+      .filter((g) => g.id !== project.groupId)
+      .map((g) => ({
+        label: `Move to ${g.name}`,
+        hint: 'group',
+        onClick: () => setProjectGroup(project.id, g.id)
+      })),
+    {
+      label: 'New group with this project…',
+      onClick: () => setModal({ kind: 'group', projectId: project.id })
+    },
+    ...(project.groupId
+      ? [{ label: 'Remove from group', onClick: () => setProjectGroup(project.id, null) }]
+      : []),
     { separator: true },
     { label: 'Browse files', onClick: () => openFilesPanel(project.id) },
     { label: 'Tasks (Notion)', onClick: () => openNotionPanel(project.id) },
@@ -404,26 +421,91 @@ function ProjectGroup({
 export function Sidebar(): JSX.Element {
   const projects = useStore((s) => s.projects)
   const terminals = useStore((s) => s.terminals)
+  const statuses = useStore((s) => s.statuses)
   const width = useStore((s) => s.settings.sidebarWidth)
   const addProjects = useStore((s) => s.addProjects)
   const moveProject = useStore((s) => s.moveProject)
   const updateSettings = useStore((s) => s.updateSettings)
   const setModal = useStore((s) => s.setModal)
+  const groups = useStore((s) => s.groups)
+  const setProjectGroup = useStore((s) => s.setProjectGroup)
+  const toggleGroup = useStore((s) => s.toggleGroup)
+  const deleteGroup = useStore((s) => s.deleteGroup)
+  const moveGroup = useStore((s) => s.moveGroup)
   const [filter, setFilter] = useState('')
+  /** What is being dragged, so drop targets know whether to light up. */
+  const [dragging, setDragging] = useState<'project' | 'group' | null>(null)
+  const [dropGroup, setDropGroup] = useState<string | null>(null)
   const dragId = useRef<string | null>(null)
+  const dragGroupId = useRef<string | null>(null)
+  const openMenu = useMenu((s) => s.open)
+
+  // A drag can end anywhere, including outside the window, so the end is heard
+  // on the document rather than on whichever target it was over.
+  useEffect(() => {
+    const end = (): void => {
+      setDragging(null)
+      setDropGroup(null)
+      dragId.current = null
+      dragGroupId.current = null
+    }
+    document.addEventListener('dragend', end)
+    return () => document.removeEventListener('dragend', end)
+  }, [])
 
   const normalized = filter.trim().toLowerCase()
-  const visible = useMemo(() => {
+  const matches = useMemo(() => {
     if (!normalized) return projects
+    const groupHit = new Set(
+      groups.filter((g) => g.name.toLowerCase().includes(normalized)).map((g) => g.id)
+    )
     return projects.filter(
       (p) =>
+        (p.groupId !== null && groupHit.has(p.groupId)) ||
         p.name.toLowerCase().includes(normalized) ||
         p.path.toLowerCase().includes(normalized) ||
         terminals.some(
           (t) => t.projectId === p.id && t.title.toLowerCase().includes(normalized)
         )
     )
-  }, [projects, terminals, normalized])
+  }, [projects, groups, terminals, normalized])
+
+  const loose = matches.filter((p) => p.groupId === null)
+  // While filtering, a group with nothing matching gets out of the way.
+  const shownGroups = normalized
+    ? groups.filter((g) => matches.some((p) => p.groupId === g.id))
+    : groups
+
+  const renderProject = (p: Project): JSX.Element => (
+    <ProjectGroup
+      key={p.id}
+      project={p}
+      filter={normalized}
+      onDragStart={(id) => {
+        dragId.current = id
+        setDragging('project')
+      }}
+      onDropOn={(targetId, before) => {
+        if (dragId.current) moveProject(dragId.current, targetId, before)
+        dragId.current = null
+        setDragging(null)
+      }}
+    />
+  )
+
+  function groupMenu(e: React.MouseEvent, group: SidebarGroup, count: number): void {
+    openMenu(e, [
+      { label: 'Rename group…', onClick: () => setModal({ kind: 'group', groupId: group.id }) },
+      { label: group.collapsed ? 'Expand' : 'Collapse', onClick: () => toggleGroup(group.id) },
+      { separator: true },
+      {
+        label: 'Delete group',
+        hint: count ? `its ${count} project${count === 1 ? '' : 's'} stay` : undefined,
+        danger: true,
+        onClick: () => deleteGroup(group.id)
+      }
+    ])
+  }
 
   function startResize(e: React.MouseEvent): void {
     e.preventDefault()
@@ -454,6 +536,13 @@ export function Sidebar(): JSX.Element {
         />
         <button
           className="icon-btn"
+          title="New group"
+          onClick={() => setModal({ kind: 'group' })}
+        >
+          📁
+        </button>
+        <button
+          className="icon-btn"
           title="Add project folder  (Ctrl+Shift+N)"
           onClick={() => void addProjects()}
         >
@@ -461,35 +550,113 @@ export function Sidebar(): JSX.Element {
         </button>
       </div>
 
-      <div className="project-list">
-        {visible.length === 0 && (
+      <div
+        className="project-list"
+        onContextMenu={(e) => {
+          if (e.target !== e.currentTarget) return
+          openMenu(e, [
+            { label: 'New group…', onClick: () => setModal({ kind: 'group' }) },
+            { label: 'Add project folder…', onClick: () => void addProjects() }
+          ])
+        }}
+      >
+        {projects.length === 0 && groups.length === 0 ? (
           <div className="sidebar-empty">
-            {projects.length === 0 ? (
-              <>
-                <p>No projects yet.</p>
-                <button className="btn" onClick={() => void addProjects()}>
-                  Add a folder
-                </button>
-              </>
-            ) : (
-              <p>Nothing matches “{filter}”.</p>
-            )}
+            <p>No projects yet.</p>
+            <button className="btn" onClick={() => void addProjects()}>
+              Add a folder
+            </button>
+          </div>
+        ) : normalized && matches.length === 0 ? (
+          <div className="sidebar-empty">
+            <p>Nothing matches “{filter}”.</p>
+          </div>
+        ) : null}
+
+        {shownGroups.map((g) => {
+          const inside = matches.filter((p) => p.groupId === g.id)
+          const total = projects.filter((p) => p.groupId === g.id).length
+          const open = !g.collapsed || Boolean(normalized)
+          const running = terminals.filter(
+            (t) => statuses[t.id] === 'running' && projects.some((p) => p.id === t.projectId && p.groupId === g.id)
+          ).length
+          return (
+            <div
+              key={g.id}
+              className={`folder${open ? ' folder--open' : ''}${dropGroup === g.id ? ' folder--drop' : ''}`}
+            >
+              <div
+                className="folder-row"
+                draggable
+                onClick={() => toggleGroup(g.id)}
+                onContextMenu={(e) => groupMenu(e, g, total)}
+                onDragStart={(e) => {
+                  e.dataTransfer.effectAllowed = 'move'
+                  dragGroupId.current = g.id
+                  setDragging('group')
+                }}
+                onDragOver={(e) => {
+                  if (!dragging) return
+                  e.preventDefault()
+                  setDropGroup(g.id)
+                }}
+                onDragLeave={() => setDropGroup((cur) => (cur === g.id ? null : cur))}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  setDropGroup(null)
+                  if (dragId.current) {
+                    setProjectGroup(dragId.current, g.id)
+                  } else if (dragGroupId.current) {
+                    const rect = e.currentTarget.getBoundingClientRect()
+                    moveGroup(dragGroupId.current, g.id, e.clientY < rect.top + rect.height / 2)
+                  }
+                  dragId.current = null
+                  dragGroupId.current = null
+                  setDragging(null)
+                }}
+                title={`${g.name} — drop a project here to move it in; right-click for options`}
+              >
+                <span className={`chevron${open ? ' chevron--open' : ''}`}>▸</span>
+                <span className="folder-icon">{open ? '📂' : '📁'}</span>
+                <span className="folder-name">{g.name}</span>
+                {running > 0 && <span className="folder-running">{running} running</span>}
+                <span className="folder-count">{total}</span>
+              </div>
+              {open && (
+                <div className="folder-body">
+                  {inside.map(renderProject)}
+                  {total === 0 && (
+                    <div className="folder-empty">Empty — drag projects here</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {loose.map(renderProject)}
+
+        {/* Somewhere to drop a project to take it out of its group, even when
+            nothing else is ungrouped to drop it beside. */}
+        {dragging === 'project' && groups.length > 0 && (
+          <div
+            className={`folder-out${dropGroup === '' ? ' folder-out--on' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDropGroup('')
+            }}
+            onDragLeave={() => setDropGroup(null)}
+            onDrop={(e) => {
+              e.preventDefault()
+              if (dragId.current) setProjectGroup(dragId.current, null)
+              dragId.current = null
+              setDropGroup(null)
+              setDragging(null)
+            }}
+          >
+            Drop here to take it out of its group
           </div>
         )}
-        {visible.map((p) => (
-          <ProjectGroup
-            key={p.id}
-            project={p}
-            filter={normalized}
-            onDragStart={(id) => {
-              dragId.current = id
-            }}
-            onDropOn={(targetId, before) => {
-              if (dragId.current) moveProject(dragId.current, targetId, before)
-              dragId.current = null
-            }}
-          />
-        ))}
       </div>
 
       <div className="sidebar-foot">

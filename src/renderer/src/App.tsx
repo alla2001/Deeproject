@@ -9,6 +9,7 @@ import { ContextMenuHost, useMenu } from './components/ContextMenu'
 import { PresetsDialog, ProjectDialog, SettingsDialog, TerminalDialog } from './components/dialogs'
 import { EmbedPicker } from './components/EmbedPicker'
 import { TransferDialog } from './components/TransferDialog'
+import { GroupDialog } from './components/GroupDialog'
 import { pushData } from './lib/terminals'
 import { altDigit, matches, SHORTCUTS } from './lib/keys'
 import { cyclePanel, focusPanelByIndex } from './lib/dock'
@@ -21,6 +22,7 @@ import {
   startRojo
 } from './lib/actions'
 import { dirtyFiles } from './lib/editors'
+import { applyAppTheme } from './lib/theme'
 
 /** True when the event landed in a text field, where plain chords should type. */
 function isTyping(target: EventTarget | null): boolean {
@@ -39,11 +41,16 @@ export default function App(): JSX.Element {
   // Right-click menus are plain DOM too, so a docked window paints over them.
   const contextMenuOpen = useMenu((s) => s.items !== null)
   const sidebarVisible = useStore((s) => s.settings.sidebarVisible)
+  const appThemeId = useStore((s) => s.settings.appTheme)
   const [dragging, setDragging] = useState(false)
 
   useEffect(() => {
     void init()
   }, [init])
+
+  useEffect(() => {
+    applyAppTheme(appThemeId)
+  }, [appThemeId])
 
   // Bridge PTY traffic, resource samples and Rojo state from main.
   useEffect(() => {
@@ -269,6 +276,9 @@ export default function App(): JSX.Element {
       {modal?.kind === 'presets' && <PresetsDialog />}
       {modal?.kind === 'embed' && <EmbedPicker />}
       {modal?.kind === 'transfer' && <TransferDialog />}
+      {modal?.kind === 'group' && (
+        <GroupDialog groupId={modal.groupId} projectId={modal.projectId} />
+      )}
 
       <CommandPalette />
       <QuickOpen />

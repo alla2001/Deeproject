@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { RobloxUploadResult } from '@shared/types'
+import type { ArmaStatus, RobloxUploadResult } from '@shared/types'
 import { DEFAULT_RADAR_BRIEF, DEFAULT_TRIAGE_PROMPT } from '@shared/defaults'
 import { useStore } from '../state'
 import { BackgroundPicker, ColorPicker, EmojiPicker, Field, Modal } from './ui'
+import { TerminalThemeChoice, ThemeSettings } from './ThemePicker'
 import {
   openDiscordPanel,
   openNotionPanel,
@@ -839,6 +840,13 @@ export function TerminalDialog({ terminalId }: { terminalId: string }): JSX.Elem
         </select>
       </Field>
 
+      <Field label="Colour theme" hint="just this terminal">
+        <TerminalThemeChoice
+          value={term.themeId}
+          onPick={(themeId) => update(term.id, { themeId })}
+        />
+      </Field>
+
       <Field label="Accent colour">
         <ColorPicker value={term.color} onChange={(color) => update(term.id, { color })} />
       </Field>
@@ -875,312 +883,371 @@ export function TerminalDialog({ terminalId }: { terminalId: string }): JSX.Elem
   )
 }
 
+type SettingsPage = 'terminal' | 'themes' | 'editor' | 'sessions' | 'roblox' | 'arma' | 'integrations' | 'agent' | 'radar'
+
+const SETTINGS_PAGES: { id: SettingsPage; label: string; icon: string }[] = [
+  { id: 'terminal', label: 'Terminal', icon: '⌨' },
+  { id: 'themes', label: 'Themes', icon: '🎨' },
+  { id: 'editor', label: 'Editor', icon: '📝' },
+  { id: 'sessions', label: 'Sessions', icon: '🔔' },
+  { id: 'roblox', label: 'Roblox', icon: '🎮' },
+  { id: 'arma', label: 'Arma Reforger', icon: '🪖' },
+  { id: 'integrations', label: 'Integrations', icon: '🔗' },
+  { id: 'agent', label: 'Agent tools', icon: '🤖' },
+  { id: 'radar', label: 'Radar', icon: '📡' }
+]
+
+/** The page the dialog reopens on, so a second visit lands where the first left off. */
+let lastSettingsPage: SettingsPage = 'terminal'
+
 export function SettingsDialog(): JSX.Element {
   const settings = useStore((s) => s.settings)
   const shells = useStore((s) => s.shells)
   const update = useStore((s) => s.updateSettings)
   const close = useStore((s) => s.setModal)
+  const [page, setPageState] = useState<SettingsPage>(lastSettingsPage)
+  const setPage = (next: SettingsPage): void => {
+    lastSettingsPage = next
+    setPageState(next)
+  }
 
   return (
-    <Modal title="Settings" onClose={() => close(null)}>
-      <Field label="Font family">
-        <input
-          className="mono"
-          value={settings.fontFamily}
-          onChange={(e) => update({ fontFamily: e.target.value })}
-        />
-      </Field>
-
-      <Field label="Font size" hint={`${settings.fontSize}px`}>
-        <input
-          type="range"
-          min={8}
-          max={28}
-          value={settings.fontSize}
-          onChange={(e) => update({ fontSize: Number(e.target.value) })}
-        />
-      </Field>
-
-      <Field label="Line height" hint={settings.lineHeight.toFixed(2)}>
-        <input
-          type="range"
-          min={1}
-          max={2}
-          step={0.05}
-          value={settings.lineHeight}
-          onChange={(e) => update({ lineHeight: Number(e.target.value) })}
-        />
-      </Field>
-
-      <Field label="Cursor">
-        <div className="row">
-          <select
-            value={settings.cursorStyle}
-            onChange={(e) => update({ cursorStyle: e.target.value as typeof settings.cursorStyle })}
-          >
-            <option value="bar">Bar</option>
-            <option value="block">Block</option>
-            <option value="underline">Underline</option>
-          </select>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={settings.cursorBlink}
-              onChange={(e) => update({ cursorBlink: e.target.checked })}
-            />
-            blink
-          </label>
-        </div>
-      </Field>
-
-      <Field label="Scrollback" hint={`${settings.scrollback} lines`}>
-        <input
-          type="range"
-          min={1000}
-          max={100000}
-          step={1000}
-          value={settings.scrollback}
-          onChange={(e) => update({ scrollback: Number(e.target.value) })}
-        />
-      </Field>
-
-      <Field label="Default shell">
-        <select
-          value={settings.defaultShellId ?? ''}
-          onChange={(e) => update({ defaultShellId: e.target.value || null })}
-        >
-          <option value="">Auto ({shells[0]?.label ?? 'system'})</option>
-          {shells.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.icon} {s.label}
-            </option>
+    <Modal title="Settings" onClose={() => close(null)} wide>
+      <div className="settings">
+        <nav className="settings-nav">
+          {SETTINGS_PAGES.map((p) => (
+            <button
+              key={p.id}
+              className={`settings-nav-item${page === p.id ? ' settings-nav-item--active' : ''}`}
+              onClick={() => setPage(p.id)}
+            >
+              <span className="settings-nav-icon">{p.icon}</span>
+              {p.label}
+            </button>
           ))}
-        </select>
-      </Field>
+        </nav>
+        <div className="settings-page">
+          {page === 'themes' && <ThemeSettings />}
+          {page === 'terminal' && (
+            <>
+            <Field label="Font family">
+              <input
+                className="mono"
+                value={settings.fontFamily}
+                onChange={(e) => update({ fontFamily: e.target.value })}
+              />
+            </Field>
 
-      <Field label="Editor command" hint="used by “Open in editor”">
-        <input
-          className="mono"
-          value={settings.editorCommand}
-          onChange={(e) => update({ editorCommand: e.target.value })}
-        />
-      </Field>
+            <Field label="Font size" hint={`${settings.fontSize}px`}>
+              <input
+                type="range"
+                min={8}
+                max={28}
+                value={settings.fontSize}
+                onChange={(e) => update({ fontSize: Number(e.target.value) })}
+              />
+            </Field>
 
-      <Field label="Mouse">
-        <div className="col">
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={settings.copyOnSelect}
-              onChange={(e) => update({ copyOnSelect: e.target.checked })}
-            />
-            copy on select
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={settings.rightClickPaste}
-              onChange={(e) => update({ rightClickPaste: e.target.checked })}
-            />
-            right click pastes (or copies a selection)
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={settings.confirmOnCloseRunning}
-              onChange={(e) => update({ confirmOnCloseRunning: e.target.checked })}
-            />
-            confirm before closing a running terminal
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              checked={settings.autoStartTerminals}
-              onChange={(e) => update({ autoStartTerminals: e.target.checked })}
-            />
-            relaunch saved terminals when the app starts
-          </label>
+            <Field label="Line height" hint={settings.lineHeight.toFixed(2)}>
+              <input
+                type="range"
+                min={1}
+                max={2}
+                step={0.05}
+                value={settings.lineHeight}
+                onChange={(e) => update({ lineHeight: Number(e.target.value) })}
+              />
+            </Field>
+
+            <Field label="Cursor">
+              <div className="row">
+                <select
+                  value={settings.cursorStyle}
+                  onChange={(e) => update({ cursorStyle: e.target.value as typeof settings.cursorStyle })}
+                >
+                  <option value="bar">Bar</option>
+                  <option value="block">Block</option>
+                  <option value="underline">Underline</option>
+                </select>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={settings.cursorBlink}
+                    onChange={(e) => update({ cursorBlink: e.target.checked })}
+                  />
+                  blink
+                </label>
+              </div>
+            </Field>
+
+            <Field label="Scrollback" hint={`${settings.scrollback} lines`}>
+              <input
+                type="range"
+                min={1000}
+                max={100000}
+                step={1000}
+                value={settings.scrollback}
+                onChange={(e) => update({ scrollback: Number(e.target.value) })}
+              />
+            </Field>
+
+            <Field label="Default shell">
+              <select
+                value={settings.defaultShellId ?? ''}
+                onChange={(e) => update({ defaultShellId: e.target.value || null })}
+              >
+                <option value="">Auto ({shells[0]?.label ?? 'system'})</option>
+                {shells.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.icon} {s.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Editor command" hint="used by “Open in editor”">
+              <input
+                className="mono"
+                value={settings.editorCommand}
+                onChange={(e) => update({ editorCommand: e.target.value })}
+              />
+            </Field>
+
+            <Field label="Mouse">
+              <div className="col">
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={settings.copyOnSelect}
+                    onChange={(e) => update({ copyOnSelect: e.target.checked })}
+                  />
+                  copy on select
+                </label>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={settings.rightClickPaste}
+                    onChange={(e) => update({ rightClickPaste: e.target.checked })}
+                  />
+                  right click pastes (or copies a selection)
+                </label>
+              </div>
+            </Field>
+
+            <Field label="Behaviour">
+              <div className="col">
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={settings.confirmOnCloseRunning}
+                    onChange={(e) => update({ confirmOnCloseRunning: e.target.checked })}
+                  />
+                  confirm before closing a running terminal
+                </label>
+                <label className="checkbox">
+                  <input
+                    type="checkbox"
+                    checked={settings.autoStartTerminals}
+                    onChange={(e) => update({ autoStartTerminals: e.target.checked })}
+                  />
+                  relaunch saved terminals when the app starts
+                </label>
+              </div>
+            </Field>
+
+            <h3 className="section">Background</h3>
+            <Field label="Default background" hint="used by terminals with no image of their own">
+              <BackgroundPicker
+                image={settings.defaultBackgroundImage}
+                opacity={settings.defaultBackgroundOpacity}
+                blur={settings.defaultBackgroundBlur}
+                onChange={(patch) =>
+                  update({
+                    defaultBackgroundImage:
+                      patch.backgroundImage !== undefined
+                        ? patch.backgroundImage
+                        : settings.defaultBackgroundImage,
+                    defaultBackgroundOpacity: patch.backgroundOpacity ?? settings.defaultBackgroundOpacity,
+                    defaultBackgroundBlur: patch.backgroundBlur ?? settings.defaultBackgroundBlur
+                  })
+                }
+              />
+            </Field>
+            </>
+          )}
+          {page === 'editor' && (
+            <>
+            <Field label="Editor font size" hint={`${settings.editorFontSize}px`}>
+              <input
+                type="range"
+                min={9}
+                max={24}
+                value={settings.editorFontSize}
+                onChange={(e) => update({ editorFontSize: Number(e.target.value) }, false)}
+                onMouseUp={() => update({}, true)}
+              />
+            </Field>
+
+            <Field label="Tab size" hint={`${settings.editorTabSize} spaces`}>
+              <input
+                type="range"
+                min={2}
+                max={8}
+                step={1}
+                value={settings.editorTabSize}
+                onChange={(e) => update({ editorTabSize: Number(e.target.value) }, false)}
+                onMouseUp={() => update({}, true)}
+              />
+            </Field>
+
+            <div className="col">
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={settings.editorWordWrap}
+                  onChange={(e) => update({ editorWordWrap: e.target.checked })}
+                />
+                word wrap
+              </label>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  checked={settings.editorMinimap}
+                  onChange={(e) => update({ editorMinimap: e.target.checked })}
+                />
+                show minimap
+              </label>
+            </div>
+            </>
+          )}
+          {page === 'sessions' && (
+            <>
+            <h3 className="section">Attention</h3>
+
+            <Field
+              label="Flag a terminal after"
+              hint={
+                settings.attentionIdleMs === 0 ? 'off' : `${(settings.attentionIdleMs / 1000).toFixed(1)}s`
+              }
+            >
+              <input
+                type="range"
+                min={0}
+                max={30000}
+                step={1000}
+                value={settings.attentionIdleMs}
+                onChange={(e) => update({ attentionIdleMs: Number(e.target.value) }, false)}
+                onMouseUp={() => update({}, true)}
+              />
+            </Field>
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.attentionNotify}
+                disabled={settings.attentionIdleMs === 0}
+                onChange={(e) => update({ attentionNotify: e.target.checked }, true)}
+              />
+              also show a Windows notification
+            </label>
+            <p className="muted">
+              A running terminal that goes quiet for this long — with nothing left in its process tree —
+              is marked in the sidebar as wanting you, as is one that rings the bell or exits. Claude
+              rings when it stops to ask a question. The mark clears when you open that terminal. Slide to
+              0 to switch it off; raise it if sessions that are only thinking get flagged.
+            </p>
+
+            <label className="checkbox">
+              <input
+                type="checkbox"
+                checked={settings.runInBackground}
+                onChange={(e) => update({ runInBackground: e.target.checked }, true)}
+              />
+              keep running when the window is closed
+            </label>
+            <p className="muted">
+              Terminals are child processes of Deeproject, so quitting ends every one of them. With this
+              on, the close button puts the app in the notification area instead: sessions carry on and
+              can still tell you when they finish. Quit for real from the tray icon&rsquo;s menu. Turn it
+              off and the close button ends everything, as it used to.
+            </p>
+
+            <h3 className="section">Resource monitor</h3>
+
+            <Field
+              label="Sample interval"
+              hint={settings.statsIntervalMs === 0 ? 'off' : `${(settings.statsIntervalMs / 1000).toFixed(1)}s`}
+            >
+              <input
+                type="range"
+                min={0}
+                max={10000}
+                step={500}
+                value={settings.statsIntervalMs}
+                onChange={(e) => update({ statsIntervalMs: Number(e.target.value) }, false)}
+                onMouseUp={() => update({}, true)}
+              />
+            </Field>
+            <p className="muted">
+              Slide to 0 to stop sampling entirely. Each sample walks the process tree of every running
+              terminal.
+            </p>
+            </>
+          )}
+          {page === 'roblox' && (
+            <>
+            <h3 className="section">Rojo</h3>
+
+            <Field label="Rojo executable" hint="used when a project doesn't override it">
+              <input
+                className="mono"
+                value={settings.rojoBinary}
+                onChange={(e) => update({ rojoBinary: e.target.value })}
+              />
+            </Field>
+
+            <Field label="Base port" hint="new projects get the next free port from here">
+              <input
+                type="number"
+                min={1024}
+                max={65535}
+                value={settings.rojoBasePort}
+                onChange={(e) => update({ rojoBasePort: Number(e.target.value) || 34872 })}
+              />
+            </Field>
+
+            <h3 className="section">Open Cloud</h3>
+
+            <RobloxKeyField />
+            </>
+          )}
+          {page === 'arma' && <ArmaSettings />}
+          {page === 'integrations' && (
+            <>
+            <h3 className="section">Notion</h3>
+
+            <NotionTokenField />
+
+            <h3 className="section">Discord</h3>
+
+            <DiscordTokenField />
+
+            <h3 className="section">Replicate</h3>
+
+            <ReplicateSettings />
+            </>
+          )}
+          {page === 'agent' && (
+            <>
+            <AgentToolSettings />
+            </>
+          )}
+          {page === 'radar' && (
+            <>
+            <RadarSettings />
+            </>
+          )}
         </div>
-      </Field>
-
-      <hr className="rule" />
-      <h3 className="section">Code editor</h3>
-
-      <Field label="Editor font size" hint={`${settings.editorFontSize}px`}>
-        <input
-          type="range"
-          min={9}
-          max={24}
-          value={settings.editorFontSize}
-          onChange={(e) => update({ editorFontSize: Number(e.target.value) }, false)}
-          onMouseUp={() => update({}, true)}
-        />
-      </Field>
-
-      <Field label="Tab size" hint={`${settings.editorTabSize} spaces`}>
-        <input
-          type="range"
-          min={2}
-          max={8}
-          step={1}
-          value={settings.editorTabSize}
-          onChange={(e) => update({ editorTabSize: Number(e.target.value) }, false)}
-          onMouseUp={() => update({}, true)}
-        />
-      </Field>
-
-      <div className="col">
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={settings.editorWordWrap}
-            onChange={(e) => update({ editorWordWrap: e.target.checked })}
-          />
-          word wrap
-        </label>
-        <label className="checkbox">
-          <input
-            type="checkbox"
-            checked={settings.editorMinimap}
-            onChange={(e) => update({ editorMinimap: e.target.checked })}
-          />
-          show minimap
-        </label>
       </div>
-
-      <hr className="rule" />
-      <h3 className="section">Rojo</h3>
-
-      <Field label="Rojo executable" hint="used when a project doesn't override it">
-        <input
-          className="mono"
-          value={settings.rojoBinary}
-          onChange={(e) => update({ rojoBinary: e.target.value })}
-        />
-      </Field>
-
-      <Field label="Base port" hint="new projects get the next free port from here">
-        <input
-          type="number"
-          min={1024}
-          max={65535}
-          value={settings.rojoBasePort}
-          onChange={(e) => update({ rojoBasePort: Number(e.target.value) || 34872 })}
-        />
-      </Field>
-
-      <hr className="rule" />
-      <h3 className="section">Resource monitor</h3>
-
-      <Field
-        label="Sample interval"
-        hint={settings.statsIntervalMs === 0 ? 'off' : `${(settings.statsIntervalMs / 1000).toFixed(1)}s`}
-      >
-        <input
-          type="range"
-          min={0}
-          max={10000}
-          step={500}
-          value={settings.statsIntervalMs}
-          onChange={(e) => update({ statsIntervalMs: Number(e.target.value) }, false)}
-          onMouseUp={() => update({}, true)}
-        />
-      </Field>
-      <p className="muted">
-        Slide to 0 to stop sampling entirely. Each sample walks the process tree of every running
-        terminal.
-      </p>
-
-      <hr className="rule" />
-      <h3 className="section">Attention</h3>
-
-      <Field
-        label="Flag a terminal after"
-        hint={
-          settings.attentionIdleMs === 0 ? 'off' : `${(settings.attentionIdleMs / 1000).toFixed(1)}s`
-        }
-      >
-        <input
-          type="range"
-          min={0}
-          max={30000}
-          step={1000}
-          value={settings.attentionIdleMs}
-          onChange={(e) => update({ attentionIdleMs: Number(e.target.value) }, false)}
-          onMouseUp={() => update({}, true)}
-        />
-      </Field>
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={settings.attentionNotify}
-          disabled={settings.attentionIdleMs === 0}
-          onChange={(e) => update({ attentionNotify: e.target.checked }, true)}
-        />
-        also show a Windows notification
-      </label>
-      <p className="muted">
-        A running terminal that goes quiet for this long — with nothing left in its process tree —
-        is marked in the sidebar as wanting you, as is one that rings the bell or exits. Claude
-        rings when it stops to ask a question. The mark clears when you open that terminal. Slide to
-        0 to switch it off; raise it if sessions that are only thinking get flagged.
-      </p>
-
-      <label className="checkbox">
-        <input
-          type="checkbox"
-          checked={settings.runInBackground}
-          onChange={(e) => update({ runInBackground: e.target.checked }, true)}
-        />
-        keep running when the window is closed
-      </label>
-      <p className="muted">
-        Terminals are child processes of Deeproject, so quitting ends every one of them. With this
-        on, the close button puts the app in the notification area instead: sessions carry on and
-        can still tell you when they finish. Quit for real from the tray icon&rsquo;s menu. Turn it
-        off and the close button ends everything, as it used to.
-      </p>
-
-      <hr className="rule" />
-      <h3 className="section">Notion</h3>
-      <NotionTokenField />
-
-      <hr className="rule" />
-      <h3 className="section">Discord</h3>
-      <DiscordTokenField />
-
-      <hr className="rule" />
-      <h3 className="section">Roblox</h3>
-      <RobloxKeyField />
-
-      <hr className="rule" />
-      <h3 className="section">Replicate</h3>
-      <ReplicateSettings />
-
-      <hr className="rule" />
-      <h3 className="section">Radar</h3>
-      <RadarSettings />
-
-      <hr className="rule" />
-      <h3 className="section">Appearance</h3>
-
-      <Field label="Default background" hint="used by terminals with no image of their own">
-        <BackgroundPicker
-          image={settings.defaultBackgroundImage}
-          opacity={settings.defaultBackgroundOpacity}
-          blur={settings.defaultBackgroundBlur}
-          onChange={(patch) =>
-            update({
-              defaultBackgroundImage:
-                patch.backgroundImage !== undefined
-                  ? patch.backgroundImage
-                  : settings.defaultBackgroundImage,
-              defaultBackgroundOpacity: patch.backgroundOpacity ?? settings.defaultBackgroundOpacity,
-              defaultBackgroundBlur: patch.backgroundBlur ?? settings.defaultBackgroundBlur
-            })
-          }
-        />
-      </Field>
     </Modal>
   )
 }
@@ -1537,6 +1604,200 @@ function ReplicateSettings(): JSX.Element {
  * "create an app" sounds like far more than it is and the reason for it is not
  * obvious — anonymous access simply stopped working.
  */
+/**
+ * What a Claude session is allowed to reach beyond its own project.
+ *
+ * Written to be read before it is switched on. Both of these hand real power
+ * to something that acts on its own, and the difference between them matters:
+ * a browser in a panel is bounded and watchable, the desktop is neither. The
+ * copy says what each one can actually do rather than what it is called.
+ */
+function AgentToolSettings(): JSX.Element {
+  const settings = useStore((s) => s.settings)
+  const update = useStore((s) => s.updateSettings)
+  const [armed, setArmed] = useState(false)
+  const [unavailable, setUnavailable] = useState<string | null>(null)
+
+  useEffect(() => {
+    void window.api.desktop.armed().then(setArmed)
+    void window.api.desktop.available().then(setUnavailable)
+    return window.api.desktop.onArmed(setArmed)
+  }, [])
+
+  return (
+    <>
+      <p className="muted">
+        Extra tools for the Claude sessions you start in a terminal. Neither is ever given to the
+        triage watcher or the radar: those run on a timer with permissions skipped, and a
+        background process that can click things is not a trade worth making. The grant travels in
+        the tool server&rsquo;s address, so a session cannot widen it by editing its own config.
+      </p>
+
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={settings.browserToolsEnabled}
+          onChange={(e) => update({ browserToolsEnabled: e.target.checked })}
+        />
+        let sessions drive a browser
+      </label>
+      <p className="muted">
+        Gives new sessions Playwright MCP: navigating, clicking, filling forms, uploading files,
+        handling tabs and dialogs, and reading pages through their accessibility tree. It opens its
+        own Chrome (or Edge) window you can watch, on a throwaway in-memory profile &mdash; signed
+        out of everything, with none of your own logins reachable. The first session fetches it
+        through <code>npx</code>, which takes a moment.
+      </p>
+
+      <hr className="rule" />
+
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={settings.desktopToolsEnabled}
+          onChange={(e) => update({ desktopToolsEnabled: e.target.checked })}
+        />
+        let sessions control the mouse, keyboard and screen
+      </label>
+      <p className="muted">
+        Adds <code>desktop_screenshot</code>, <code>desktop_click</code>,{' '}
+        <code>desktop_type</code>, <code>desktop_key</code> and window focusing. This is the whole
+        machine, not a sandbox: anything you can click, it can click, and a click has no undo.
+        Worth it for driving Studio or an app with no API; worth thinking about first.
+      </p>
+
+      {unavailable && <p className="warn-note">Input is unavailable here: {unavailable}</p>}
+
+      {settings.desktopToolsEnabled && (
+        <>
+          {armed && (
+            <div className="armed-banner">
+              <b>Desktop control is live.</b> A session can move your pointer and type right now.
+            </div>
+          )}
+          <div className="row">
+            <button
+              className={armed ? 'btn' : 'btn btn--primary'}
+              onClick={async () => setArmed(await window.api.desktop.arm(!armed))}
+            >
+              {armed ? 'Switch desktop control off' : 'Arm desktop control'}
+            </button>
+          </div>
+          <p className="muted">
+            A second switch, because the first one only decides whether the tools are{' '}
+            <em>offered</em>. Until this is armed every one of them is refused, and it is never
+            saved &mdash; closing Deeproject disarms it, so a machine left running overnight is not
+            still armed in the morning.
+          </p>
+        </>
+      )}
+    </>
+  )
+}
+
+function ArmaSettings(): JSX.Element {
+  const settings = useStore((s) => s.settings)
+  const update = useStore((s) => s.updateSettings)
+  const [status, setStatus] = useState<ArmaStatus | null>(null)
+
+  // Re-detected whenever a folder changes, so the list below is what a session
+  // would actually be able to read.
+  useEffect(() => {
+    let live = true
+    void window.api.arma.status().then((s) => live && setStatus(s))
+    return () => {
+      live = false
+    }
+  }, [settings.armaGamePath, settings.armaModsPath])
+
+  const pick = async (key: 'armaGamePath' | 'armaModsPath'): Promise<void> => {
+    const [chosen] = await window.api.dialog.pickFolder()
+    if (chosen) update({ [key]: chosen.path })
+  }
+
+  const vanilla = status?.sources.find((s) => s.kind === 'vanilla')
+  const mods = status?.sources.filter((s) => s.kind === 'mod') ?? []
+
+  return (
+    <>
+      <p className="muted">
+        Every Claude session can read the base game and your installed mods straight from their{' '}
+        <code>.pak</code> archives: find where a class is declared and which mods override it,
+        search scripts, prefabs and configs, read any file, and copy assets into a project. Nothing
+        to install &mdash; the tools appear in a session whenever something below is found.
+      </p>
+
+      <Field label="Game folder" hint={settings.armaGamePath ? 'set by you' : 'found through Steam'}>
+        <div className="row">
+          <input
+            className="mono"
+            placeholder={status?.gameDir ?? 'not found'}
+            value={settings.armaGamePath}
+            onChange={(e) => update({ armaGamePath: e.target.value })}
+          />
+          <button className="btn" onClick={() => void pick('armaGamePath')}>
+            Browse…
+          </button>
+        </div>
+      </Field>
+
+      <Field
+        label="Mods folder"
+        hint={settings.armaModsPath ? 'set by you' : 'Documents\\My Games\\ArmaReforger\\addons'}
+      >
+        <div className="row">
+          <input
+            className="mono"
+            placeholder={status?.modsDirs[0] ?? 'not found'}
+            value={settings.armaModsPath}
+            onChange={(e) => update({ armaModsPath: e.target.value })}
+          />
+          <button className="btn" onClick={() => void pick('armaModsPath')}>
+            Browse…
+          </button>
+        </div>
+      </Field>
+
+      <h3 className="section">What sessions can read</h3>
+      {!status ? (
+        <p className="muted">Looking…</p>
+      ) : status.sources.length === 0 ? (
+        <p className="warn-note">
+          Nothing found. Point the fields above at the game&rsquo;s install folder and at the folder
+          holding your mods.
+        </p>
+      ) : (
+        <div className="arma-sources">
+          <div className="arma-source arma-source--vanilla">
+            <span className="arma-source-name">Base game</span>
+            <span className="arma-source-meta">
+              {vanilla ? `${vanilla.paks} archives · ${(vanilla.megabytes / 1024).toFixed(1)} GB` : 'not found'}
+            </span>
+          </div>
+          {mods.map((m) => (
+            <div key={m.id} className="arma-source">
+              <span className="arma-source-name" title={m.id}>
+                {m.id.replace(/_[0-9A-F]{16}$/, '')}
+              </span>
+              <span className="arma-source-meta">
+                {m.paks} {m.paks === 1 ? 'archive' : 'archives'} ·{' '}
+                {m.megabytes < 1 ? 'under 1 MB' : `${m.megabytes.toLocaleString()} MB`}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {status && status.sources.length > 0 && (
+        <p className="muted">
+          Tools: <code>arma_sources</code>, <code>arma_find_class</code>, <code>arma_search</code>,{' '}
+          <code>arma_read_file</code>, <code>arma_list_files</code>, <code>arma_extract</code>. New
+          terminals get them; ones already open need restarting.
+        </p>
+      )}
+    </>
+  )
+}
+
 function RadarSettings(): JSX.Element {
   const settings = useStore((s) => s.settings)
   const update = useStore((s) => s.updateSettings)

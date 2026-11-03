@@ -49,6 +49,16 @@ terminal that still has its default name shows what it runs (its preset, e.g.
 "Claude — Resume") rather than repeating the project's name; rename one and your
 title is used instead.
 
+**Groups.** The 📁 button next to the filter box (or right-clicking empty space
+in the sidebar) makes a new group — a folder in the sidebar for projects that
+belong together. Drag a project onto a group to put it in, or right-click the
+project and pick *Move to …*; *New group with this project…* does both at once.
+Click a group to fold it away, drag one group onto another to reorder them, and
+right-click a group to rename or delete it. Deleting a group never touches its
+projects: they move back out to the top level. To take one project out, use
+*Remove from group*, or drag it onto the strip that appears at the bottom while
+dragging.
+
 **Terminals.** Every launch opens a new tab. Tabs carry the preset's emoji and
 accent colour plus a live status dot (green running, amber starting, red exited).
 Right-click a tab to restart, stop, pause, customise, hide it while keeping the
@@ -67,10 +77,18 @@ bottom, or onto a tab strip to join that group. Drag the dividers to resize. The
 four buttons at the top right tile everything at once — grid, columns, rows, or
 stack — and the layout is saved and restored across restarts.
 
+**Themes.** Settings → Themes recolours the whole app — sidebar, dock tabs,
+dialogs, the code editor and the window's own title bar — from ten themes
+(Midnight, Tokyo Night, Catppuccin Mocha, Dracula, Nord, Gruvbox, One Dark,
+Rosé Pine, and two light ones). Terminals have their own palette, chosen
+separately: by default each app theme brings its matching one, or pick any of
+thirteen. A single terminal can override it from *Customise…*, which is a quick
+way to make one shell impossible to mistake for the others.
+
 **Appearance.** Each terminal has its own accent colour, emoji, background image
 (with opacity and blur), and font size. Projects carry the same settings and pass
 them to new terminals; "Apply look to existing terminals" pushes a change down to
-the ones already open. Settings → Default background applies an image to every
+the ones already open. Settings → Terminal → Default background applies an image to every
 terminal that doesn't set its own.
 
 **Ideas.** The 💡 button in the sidebar footer opens a scratchpad for game ideas:
@@ -204,7 +222,7 @@ right-click menu.
 uptime for its whole process tree, on a row of its own along the bottom, and
 compactly in the sidebar. The row stays in the layout while the monitor is on
 even when nothing is running, so starting a process doesn't resize the terminal
-under it. Sampling interval is configurable in Settings, or 0 to turn it off —
+under it. Sampling interval is configurable in Settings → Sessions, or 0 to turn it off —
 which also reclaims the row.
 
 **Which terminal wants you.** Running several Claude sessions at once means most
@@ -224,7 +242,7 @@ corroborate with, so it waits a few seconds longer instead.
 The mark clears when you open that terminal, not on a timer, so a session that
 finishes while you are in Studio is still flagged when you come back. If
 Deeproject is not in front, its taskbar button flashes and — unless you turn it
-off in Settings — Windows shows a notification; clicking it opens that terminal.
+off in Settings → Sessions — Windows shows a notification; clicking it opens that terminal.
 Settings has the quiet threshold too, or 0 to switch the whole thing off.
 
 **Closing the window doesn't stop the work.** Terminals are child processes of
@@ -240,7 +258,7 @@ application goes away with it and comes back when you restore — it is not
 closed, just not on screen. And the first time the close button hides rather
 than quits, Deeproject says so in a notification, because a window whose X no
 longer quits is otherwise something you find out about in Task Manager. Turn
-*keep running when the window is closed* off in Settings and the close button
+*keep running when the window is closed* off in Settings → Sessions and the close button
 ends everything, as it did before.
 
 **Rojo.** Each project has its own Rojo config — project file (auto-detected),
@@ -276,7 +294,7 @@ place [0]"*. Deeproject resolves it from the place ID automatically via
 endpoint only answers for places it can reach: a private, unpublished or deleted
 place returns nothing, and you'll need to paste the experience ID in by hand.
 
-**Notion tasks.** Add an internal integration token in Settings → Notion, then
+**Notion tasks.** Add an internal integration token in Settings → Integrations, then
 paste a database or page link into a project's Tasks tab. The ✅ button opens a
 board where you can add, rename, tick off, re-status and delete tasks; changes
 are written straight back to Notion. Databases and plain pages with to-do blocks
@@ -292,7 +310,7 @@ narrower ones stack the pills under each title so nothing truncates. Boards
 larger than one API page are paged through up to 1000 rows.
 
 **Discord bug reports.** If a project's bugs arrive as posts in a Discord forum
-channel, add a bot token in Settings → Discord and paste the forum's link into
+channel, add a bot token in Settings → Integrations and paste the forum's link into
 the project's Reports tab. The 🐛 button then lists every post with its tags,
 excerpt, author, reply count and age; you can search, filter by tag, hide closed
 posts, retag or close a post in place, and open it in Discord. **→ Notion** turns
@@ -327,7 +345,7 @@ the path comes back. The point is the call after it — hand that path to
 `upload_roblox_asset` and you have an `rbxassetid://`, so "I need a placeholder
 icon for this" stops being a context switch and becomes two tool calls.
 
-The model is set in Settings → Replicate and defaults to `openai/gpt-image-1.5`
+The model is set in Settings → Integrations and defaults to `openai/gpt-image-1.5`
 — OpenAI's image model as Replicate hosts it, billed by Replicate like anything
 else there, so the one token is all it needs.
 
@@ -340,6 +358,48 @@ one and the settings screen grows a field for it, and a generation without it
 fails saying exactly that instead of returning a bare `422`. Keys are stored
 with `safeStorage` like every other credential here, and none is ever handed to
 the agent: it asks for an image, and the keys are attached on the way out.
+
+**It can read Arma Reforger.** On a machine with the game or its mods, every
+session gets six read-only tools over the game's own `.pak` archives — the
+base game (found through Steam, whichever library it is in) and every mod under
+`Documents\My Games\ArmaReforger\addons`:
+
+- `arma_find_class` — where an Enforce script class is declared, and every
+  `modded class` across all mods that overrides it
+- `arma_search` — grep over scripts, configs and prefabs (or any text format),
+  literal or regex, with context lines and a path filter
+- `arma_read_file` — any text file by its game path; says which other sources
+  carry the same path, which is how a mod replacing a file shows itself
+- `arma_list_files`, `arma_extract` (into the project only), `arma_sources`
+
+A source is always read whole. That matters: the base game is 15 archives and
+all ~6,000 of its scripts are in the eighth, which a reader that stops at the
+first archive never sees. Indexing the lot takes about a tenth of a second and
+a search of every vanilla script well under one. Settings → Arma Reforger shows
+what was found and lets you point it elsewhere.
+
+ Both are off by
+default and live under Settings → Agent tools. They are only ever given to
+terminals you open yourself: the triage watcher and the radar run unattended
+with permissions skipped, and never get either.
+
+- *Browser* adds [Playwright MCP](https://github.com/microsoft/playwright-mcp)
+  to each new session: navigate, click, type, fill forms, upload files, handle
+  tabs and dialogs, and read pages through their accessibility tree. It drives
+  your installed Chrome (Edge if there is no Chrome) in its own window, so you
+  can watch, on a throwaway in-memory profile — signed out of everything, none
+  of your logins reachable, and several sessions can browse at once without
+  fighting over a profile. The version is pinned in `src/main/mcp.ts`; the first
+  session fetches it through `npx`.
+- *Desktop* adds `desktop_screenshot`, `desktop_click`, `desktop_move`,
+  `desktop_type`, `desktop_key`, `desktop_scroll`, `desktop_windows` and
+  `desktop_focus` — the real mouse and keyboard, through `SendInput`. Text goes
+  in as Unicode, so it types what was asked for whatever the keyboard layout.
+  This one needs a second switch: **Arm desktop control** in the same settings
+  page. Until it is armed every call is refused, and arming is never saved, so
+  restarting Deeproject disarms it. `desktop_focus` reports honestly whether the
+  window really came to the front, because keys sent to a window that is not in
+  front go to whatever is.
 
 **It can fill in every field, not just the title.** `list_tasks` reports the
 board's whole editable schema — each column with the options it allows — so
@@ -548,6 +608,11 @@ REPLICATE_KEY=... node_modules/electron/dist/electron.exe scripts/replicate-test
                                                         # really generates an image, checks the file
 node_modules/electron/dist/electron.exe scripts/triage-test.cjs --user-data-dir=<dir>
                                                         # draft mode really withholds the Discord tools
+node_modules/electron/dist/electron.exe scripts/arma-test.cjs --user-data-dir=<dir>
+                                                        # the Arma tools against the real game and mods
+node_modules/electron/dist/electron.exe scripts/agent-tools-test.cjs --user-data-dir=<dir>
+                                                        # tool grants, Playwright from the real config,
+                                                        # and typing into a window the test owns
 powershell -File scripts/background-close-test.ps1 -ProfileDir <dir>
                                                         # closing the window keeps terminals alive
 powershell -File scripts/embed-geometry-watch.ps1 -TitleMatch "<title>"

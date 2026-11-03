@@ -113,6 +113,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoStartTerminals: false,
   confirmOnCloseRunning: true,
   sidebarWidth: 260,
+  appTheme: 'midnight',
+  terminalTheme: 'match',
   sidebarVisible: true,
   copyOnSelect: false,
   rightClickPaste: true,
@@ -133,6 +135,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   attentionNotify: true,
   runInBackground: true,
   imageModel: 'openai/gpt-image-1.5',
+  // Both off. A session that can drive a browser or the desktop is a genuine
+  // escalation over one that can edit files in a folder you chose, so it is
+  // something you turn on deliberately rather than something you inherit.
+  browserToolsEnabled: false,
+  desktopToolsEnabled: false,
+  armaGamePath: '',
+  armaModsPath: '',
   radarBrief: DEFAULT_RADAR_BRIEF,
   radarSubreddits: DEFAULT_RADAR_SUBREDDITS,
   // Early enough to be waiting when you sit down, late enough that the previous

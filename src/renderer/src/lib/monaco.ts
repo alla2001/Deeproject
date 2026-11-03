@@ -1,6 +1,8 @@
 // The full entry point, not `editor.api`: that one ships the bare editor core
 // with no language contributions, so Lua/Luau and friends would have no syntax
 // highlighting and `languages.typescript` would not exist.
+import { appTheme, terminalTheme, type AppTheme, type TerminalTheme } from '@shared/themes'
+import { useStore } from '../state'
 import * as monaco from 'monaco-editor'
 import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
 import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
@@ -20,40 +22,58 @@ self.MonacoEnvironment = {
   }
 }
 
-let themeDefined = false
+let configured = false
 
-/** Editor theme tuned to match the rest of the app. */
-export function ensureTheme(): void {
-  if (themeDefined) return
-  themeDefined = true
+const hex = (c: string): string => c.replace('#', '')
+
+/**
+ * Point the editor at the current themes. The background and chrome come from
+ * the app theme so the editor sits flush with the panels around it; syntax
+ * colours come from the terminal palette, which is where a theme's character is.
+ */
+export function applyEditorTheme(app: AppTheme, term: TerminalTheme): void {
+  const c = app.colors
+  const t = term.colors
   monaco.editor.defineTheme('deeproject', {
-    base: 'vs-dark',
+    base: app.dark ? 'vs-dark' : 'vs',
     inherit: true,
     rules: [
-      { token: 'comment', foreground: '5d6678', fontStyle: 'italic' },
-      { token: 'keyword', foreground: 'c792ea' },
-      { token: 'string', foreground: '9ff0ac' },
-      { token: 'number', foreground: 'ffdd8f' },
-      { token: 'type', foreground: '5fd7d7' },
-      { token: 'function', foreground: '9ec1ff' }
+      { token: 'comment', foreground: hex(c.textFaint), fontStyle: 'italic' },
+      { token: 'keyword', foreground: hex(t.magenta) },
+      { token: 'string', foreground: hex(t.green) },
+      { token: 'number', foreground: hex(t.yellow) },
+      { token: 'type', foreground: hex(t.cyan) },
+      { token: 'function', foreground: hex(t.blue) }
     ],
     colors: {
-      'editor.background': '#0d1017',
-      'editor.foreground': '#d7dce5',
-      'editorLineNumber.foreground': '#3b4356',
-      'editorLineNumber.activeForeground': '#8b94a7',
-      'editor.selectionBackground': '#2c3a55',
-      'editor.lineHighlightBackground': '#151a24',
-      'editorCursor.foreground': '#7c8cff',
-      'editorIndentGuide.background1': '#1c2230',
-      'editorWidget.background': '#12161f',
-      'editorWidget.border': '#262d3b',
-      'editorSuggestWidget.background': '#12161f',
-      'input.background': '#171c27',
-      'dropdown.background': '#171c27',
-      'scrollbarSlider.background': '#262d3b80'
+      'editor.background': c.bg,
+      'editor.foreground': c.text,
+      'editorLineNumber.foreground': c.textFaint,
+      'editorLineNumber.activeForeground': c.textDim,
+      'editor.selectionBackground': t.selectionBackground,
+      'editor.lineHighlightBackground': c.bg1,
+      'editorCursor.foreground': c.accent,
+      'editorIndentGuide.background1': c.lineSoft,
+      'editorWidget.background': c.bg1,
+      'editorWidget.border': c.line,
+      'editorSuggestWidget.background': c.bg1,
+      'input.background': c.bg2,
+      'dropdown.background': c.bg2,
+      'scrollbarSlider.background': c.line + '80'
     }
   })
+  monaco.editor.setTheme('deeproject')
+}
+
+/** One-time setup; the theme itself is applied by `applyEditorTheme`. */
+export function ensureTheme(): void {
+  if (configured) return
+  configured = true
+  const { settings } = useStore.getState()
+  applyEditorTheme(
+    appTheme(settings.appTheme),
+    terminalTheme(null, settings.terminalTheme, settings.appTheme)
+  )
 
   // The app never type-checks the user's project, so silence the diagnostics
   // Monaco would otherwise report against files it cannot resolve.

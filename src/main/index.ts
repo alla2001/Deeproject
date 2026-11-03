@@ -20,6 +20,7 @@ import { triageWatcher } from './triage'
 import { radar } from './radar'
 import { appIcon, createTray, destroyTray } from './tray'
 import { flushAll, initStore, loadState, loadWindow, saveWindow } from './store'
+import { appTheme } from '@shared/themes'
 
 const MEDIA_SCHEME = 'deepmedia'
 const APP_SCHEME = 'app'
@@ -116,6 +117,9 @@ function safeLog(...args: unknown[]): void {
 
 function createWindow(): void {
   const saved = loadWindow()
+  // Painted before the renderer exists, so it has to come from the saved theme
+  // here or the window flashes the default colours on every start.
+  const chrome = appTheme(loadState().settings.appTheme).colors
 
   mainWindow = new BrowserWindow({
     x: saved.x ?? undefined,
@@ -126,9 +130,9 @@ function createWindow(): void {
     minHeight: 560,
     show: false,
     icon: appIcon(),
-    backgroundColor: '#0d1017',
+    backgroundColor: chrome.bg,
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0d1017', symbolColor: '#8b94a7', height: 38 },
+    titleBarOverlay: { color: chrome.bg, symbolColor: chrome.textDim, height: 38 },
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

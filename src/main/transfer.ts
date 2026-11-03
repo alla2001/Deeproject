@@ -345,9 +345,11 @@ export function applyBundle(
       const knownTerminals = new Set(current.terminals.map((t) => t.id))
       const knownIdeas = new Set(current.ideas.map((i) => i.id))
       const knownVideos = new Set(current.videos.map((v) => v.url))
+      const knownGroups = new Set(current.groups.map((g) => g.id))
       next = {
         ...current,
         projects: [...current.projects, ...incoming.projects.filter((p) => !known.has(p.id))],
+        groups: [...current.groups, ...(incoming.groups ?? []).filter((g) => !knownGroups.has(g.id))],
         terminals: [
           ...current.terminals,
           ...incoming.terminals.filter((t) => !knownTerminals.has(t.id))

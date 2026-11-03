@@ -120,6 +120,8 @@ function load(): boolean {
       ),
       SetForegroundWindow: u.func('bool __stdcall SetForegroundWindow(int64_t hWnd)'),
       SetActiveWindow: u.func('int64_t __stdcall SetActiveWindow(int64_t hWnd)'),
+      BringWindowToTop: u.func('bool __stdcall BringWindowToTop(int64_t hWnd)'),
+      GetForegroundWindow: u.func('int64_t __stdcall GetForegroundWindow()'),
       // A null RECT* releases the confinement, hence `void *` rather than a
       // typed pointer here.
       ClipCursor: u.func('bool __stdcall ClipCursor(void *rect)'),
@@ -288,6 +290,49 @@ class EmbedManager extends EventEmitter {
 
   unavailableReason(): string | null {
     return load() ? null : (loadError ?? 'The window-embedding library did not load.')
+  }
+
+  /**
+   * Bring a window to the front, whoever owns it.
+   *
+   * Windows grants SetForegroundWindow to a thread that already shares an input
+   * queue with the *current* foreground window, so that is the thread to attach
+   * to — not the target's, which is the mistake that makes this look like it
+   * works while quietly leaving the keyboard pointed somewhere else. The
+   * distinction matters most when the target belongs to us: our own thread is
+   * already the target's thread, so attaching to it is a no-op and the call is
+   * refused.
+   */
+  bringToFront(hwnd: number): boolean {
+    if (!load()) return false
+    if (!user32!.IsWindow(hwnd)) return false
+    if (Number(user32!.GetForegroundWindow()) === hwnd) return true
+
+    const ours = Number(kernel32!.GetCurrentThreadId())
+    const front = Number(user32!.GetForegroundWindow())
+    const holder = front ? Number(user32!.GetWindowThreadProcessId(front, null)) : 0
+    const attach = Boolean(holder) && holder !== ours
+    try {
+      if (attach) user32!.AttachThreadInput(ours, holder, true)
+      if (user32!.IsIconic(hwnd)) user32!.ShowWindow(hwnd, SW_RESTORE)
+      user32!.BringWindowToTop(hwnd)
+      user32!.SetForegroundWindow(hwnd)
+    } finally {
+      if (attach) user32!.AttachThreadInput(ours, holder, false)
+    }
+
+    // SetForegroundWindow's return value is not the whole story — it can report
+    // success while the foreground lock keeps the window behind, flashing the
+    // taskbar instead. The caller is usually about to send keystrokes, so
+    // answering truthfully about where the keyboard now points matters here more
+    // than being optimistic.
+    return Number(user32!.GetForegroundWindow()) === hwnd
+  }
+
+  /** Whichever window currently holds the keyboard, or 0 if none does. */
+  foreground(): number {
+    if (!load()) return 0
+    return Number(user32!.GetForegroundWindow())
   }
 
   /** Every visible, titled top-level window that could plausibly be docked. */

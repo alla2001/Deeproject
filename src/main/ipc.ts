@@ -27,6 +27,8 @@ import { attentionWatcher } from './attention'
 import { updateTray } from './tray'
 import { triageWatcher } from './triage'
 import { radar } from './radar'
+import { armDesktop, desktopArmed, desktopUnavailableReason } from './desktop'
+import { armaStatus, resetArmaDetection } from './arma'
 import {
   hasRedditCredentials,
   setRedditCredentials,
@@ -202,6 +204,19 @@ function announceRadar(digest: RadarDigest): void {
 }
 
 export function registerIpc(): void {
+  // The minimise/maximise/close buttons are drawn by Windows, not the page, so
+  // a theme change has to be passed on to them explicitly.
+  ipcMain.on('window:chrome', (e, c: { background: string; symbols: string }) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win || win.isDestroyed()) return
+    win.setBackgroundColor(c.background)
+    try {
+      win.setTitleBarOverlay({ color: c.background, symbolColor: c.symbols, height: 38 })
+    } catch {
+      // Only windows created with an overlay accept one.
+    }
+  })
+
   ptyManager.on('data', (e) => {
     broadcast('pty:data', e)
     attentionWatcher.onData(e.terminalId, e.data)
@@ -409,6 +424,24 @@ export function registerIpc(): void {
   ipcMain.handle('replicate:modelNeedsOpenAiKey', (_e, model: string) =>
     modelNeedsOpenAiKey(model)
   )
+
+  // ---- agent tools ---------------------------------------------------------
+  // Arming is deliberately not persisted: it lasts as long as the app does,
+  // so a machine left running overnight is not still armed in the morning.
+  ipcMain.handle('desktop:arm', (_e, on: boolean) => {
+    armDesktop(on)
+    broadcast('desktop:armed', desktopArmed())
+    return desktopArmed()
+  })
+  ipcMain.handle('desktop:armed', () => desktopArmed())
+  ipcMain.handle('desktop:available', () => desktopUnavailableReason())
+
+  // Detection is redone on every ask, so a changed folder or a fresh install
+  // shows here straight away rather than after a restart.
+  ipcMain.handle('arma:status', () => {
+    resetArmaDetection()
+    return armaStatus()
+  })
 
   // ---- radar ---------------------------------------------------------------
   radar.on('run', (run) => broadcast('radar:run', run))

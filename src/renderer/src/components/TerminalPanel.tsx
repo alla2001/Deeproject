@@ -23,6 +23,7 @@ import {
   toggleRojo
 } from '../lib/actions'
 import { AnalyticsStrip } from './AnalyticsStrip'
+import { CreativePanel, DecisionsButton } from './CreativePanel'
 import { MicButton } from './MicButton'
 import { TeamStrip } from './TeamStrip'
 
@@ -277,6 +278,8 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
             Studio
           </button>
 
+          <DecisionsButton projectId={projectId} terminalId={id} />
+
           <span className="term-toolbar-spacer" />
 
           <MicButton terminalId={id} disabled={status !== 'running'} />
@@ -298,6 +301,8 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
 
       {projectId && <TeamStrip projectId={projectId} />}
       {projectId && <AnalyticsStrip projectId={projectId} />}
+
+      {projectId && <CreativePanel projectId={projectId} terminalId={id} />}
 
       <div className="term-host-wrap" ref={hostRef} />
 

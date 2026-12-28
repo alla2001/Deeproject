@@ -554,6 +554,21 @@ Claude replays the recorded system prompt when a chat is resumed, so an appended
 prompt would never reach a chat that began without it. `npm run test:policy`
 checks how it is put on each command.
 
+### Creative questions
+
+When a Claude session has a creative decision for you, it asks with a form at the
+top of that project's session instead of in the chat. Write or dictate an answer;
+Claude's own ideas can be opened once you have written something. The answers go
+back to the chat that asked: at once if Claude is waiting, as soon as it finishes
+if it is working, or with your next message if the chat was closed or you have a
+half-written prompt. *Later* puts the form away, and the sidebar shows which
+projects have questions waiting.
+
+*Decisions* above each terminal lists what you have decided. Claude reads the
+same history at the start of a chat. It is kept in the app's data folder
+(`creative/`, one file per project) and travels with Transfer; nothing is written
+into the project. `npm run test:creative` covers how answers are delivered.
+
 ## Keyboard
 
 | | |

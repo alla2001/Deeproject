@@ -28,7 +28,11 @@ const HOOK_TEXT_LIMIT = 9000
 const EVENTS = ['SessionStart', 'SubagentStart'] as const
 
 const INTRO =
-  'The studio policy below was set by the developer in Deeproject. It applies to every Claude session and subagent in their projects.\n\n'
+  `The studio policy below was set by the developer in Deeproject. It applies to every Claude session and subagent in their projects.
+
+In Deeproject, creative questions go through the ask_creative_questions tool (server deeproject-tasks): it shows the developer a form inside this session and returns the answers to this chat. Use it for the interview the policy describes, not AskUserQuestion or a list in a reply. The decision history is read with list_creative_decisions and added to with record_creative_decision; it is never kept in a file in the project, even where the project already has one. After a compaction, read it again before design work. A run without these tools puts its open questions in its output, and a subagent reports them to the lead agent.
+
+`
 
 function policyFile(): string {
   return join(app.getPath('userData'), 'studio-policy.md')

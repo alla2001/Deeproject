@@ -24,6 +24,7 @@ import {
 import { dirtyFiles } from './lib/editors'
 import { applyAppTheme } from './lib/theme'
 import { watchTeam } from './lib/team'
+import { watchCreative } from './lib/creative'
 import { cancelDictation, toggleDictation, useVoice, watchVoice } from './lib/voice'
 
 /** True when the event landed in a text field, where plain chords should type. */
@@ -71,9 +72,11 @@ export default function App(): JSX.Element {
     const offRadar = window.api.radar.onReveal(() => openRadarPanel())
     const offTeam = watchTeam()
     const offVoice = watchVoice()
+    const offCreative = watchCreative()
     return () => {
       offTeam()
       offVoice()
+      offCreative()
       offData()
       offStatus()
       offStats()

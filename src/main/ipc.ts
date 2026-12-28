@@ -13,6 +13,7 @@ import {
 import { basename, extname, join } from 'node:path'
 import type {
   AppState,
+  CreativeAnswer,
   EmbedBounds,
   NotionTaskPatch,
   PtyStartOptions,
@@ -31,6 +32,7 @@ import { voice } from './voice/service'
 import { updateTray } from './tray'
 import { triageWatcher } from './triage'
 import { radar } from './radar'
+import { creative } from './creative'
 import { readPolicy, savePolicy } from './studioPolicy'
 import { armDesktop, desktopArmed, desktopUnavailableReason } from './desktop'
 import { armaStatus, resetArmaDetection } from './arma'
@@ -226,8 +228,20 @@ export function registerIpc(): void {
     broadcast('pty:data', e)
     attentionWatcher.onData(e.terminalId, e.data)
   })
+  creative.start({
+    write: (id, data) => ptyManager.write(id, data),
+    projectOf: (id) => loadState().terminals.find((t) => t.id === id)?.projectId ?? null
+  })
+  creative.on('change', (e) => broadcast('creative:change', e))
+  ptyManager.on('input', (e: { terminalId: string; data: string }) => creative.onInput(e.terminalId, e.data))
+  ipcMain.handle('creative:all', () => creative.all())
+  ipcMain.handle('creative:answer', (_e, projectId: string, terminalId: string, answers: CreativeAnswer[]) =>
+    creative.answer(projectId, terminalId, answers)
+  )
+
   ptyManager.on('status', (e) => {
     broadcast('pty:status', e)
+    if (e.status !== 'running') creative.onClosed(e.terminalId)
     attentionWatcher.onStatus(e.terminalId, e.status)
     // Resource sampling follows the lifetime of each shell process.
     if (e.status === 'running' && typeof e.pid === 'number') {

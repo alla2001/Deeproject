@@ -18,6 +18,7 @@ import type {
   Project,
   TransferBundle
 } from '@shared/types'
+import { creative } from './creative'
 import { loadLayout, loadState, saveLayout, saveState } from './store'
 
 const BUNDLE_VERSION = 1
@@ -134,6 +135,10 @@ export function exportBundle(
         conversations.push(project.id)
       }
     }
+
+    // Creative decisions, one file per project.
+    const decisions = join(app.getPath('userData'), 'creative')
+    if (existsSync(decisions)) copyTree(decisions, join(targetDir, 'creative'))
 
     const bundle: TransferBundle = {
       kind: 'deeproject-bundle',
@@ -336,6 +341,13 @@ export function applyBundle(
       // Existing files win: never clobber a conversation already on this machine.
       copyTree(source, target, true)
       conversations++
+    }
+
+    // Decisions already on this machine win, like conversations.
+    const decisions = join(bundleDir, 'creative')
+    if (existsSync(decisions)) {
+      copyTree(decisions, join(userData, 'creative'), true)
+      creative.reload()
     }
 
     // 4. Merge or replace.

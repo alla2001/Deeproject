@@ -22,6 +22,7 @@ import { hasRobloxApiKey, uploadAsset } from './robloxAssets'
 import { generateImage, hasReplicateKey } from './replicate'
 import { isInside } from './files'
 import { armaAvailable, armaStatus, extract, findClass, listFiles, readFile, search } from './arma'
+import { creative, describeDecisions } from './creative'
 import { callWorkbenchTool, WORKBENCH_TOOL_NAMES, WORKBENCH_TOOLS } from './workbench'
 import {
   desktopClick,
@@ -56,6 +57,76 @@ interface JsonRpcRequest {
 }
 
 const TOOLS = [
+  {
+    name: 'ask_creative_questions',
+    description:
+      "Put creative questions to the developer. They appear as a form inside this project's session in Deeproject, and the answers come back into this chat by themselves. Use it for every creative decision that is the developer's to make, in place of asking in your reply, AskUserQuestion, or a file. Finish the work that does not depend on the answers first, then ask everything in one call. It returns at once: do not wait or poll, and end your turn when nothing independent is left. A subagent should report its questions to the lead agent instead.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        questions: {
+          type: 'array',
+          minItems: 1,
+          description: 'Most important first.',
+          items: {
+            type: 'object',
+            properties: {
+              title: { type: 'string', description: 'What is being decided, in a few words.' },
+              question: {
+                type: 'string',
+                description:
+                  'An open question built on a concrete moment in the game, inviting their own idea. Do not hint at your preference here.'
+              },
+              why: { type: 'string', description: 'Why it matters, in a sentence or two.' },
+              evidence: { type: 'string', description: 'What exists or is known: builds, numbers, limits.' },
+              blocks: { type: 'string', description: 'The work that waits on this answer.' },
+              images: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Absolute paths of screenshots or mock-ups to show with it.'
+              },
+              ideas: {
+                type: 'array',
+                items: { type: 'string' },
+                description: 'Alternatives you see. Shown only after they have written something of their own.'
+              },
+              recommendation: {
+                type: 'string',
+                description: 'What you would do and why. Kept back in the same way.'
+              }
+            },
+            required: ['title', 'question']
+          }
+        }
+      },
+      required: ['questions']
+    }
+  },
+  {
+    name: 'list_creative_decisions',
+    description:
+      "This project's creative decision history: what the developer decided, why, and what is still open. Read it before work that touches the game's design, and do not ask again about anything settled.",
+    inputSchema: { type: 'object', properties: {} }
+  },
+  {
+    name: 'record_creative_decision',
+    description:
+      "Record a creative decision the developer made in conversation, or add to one on record by passing its id: their reasoning, a changed mind, how it turned out. Only what the developer decided, never your own choice. Answers to ask_creative_questions are recorded already. This replaces any creative decisions file: do not write one in the project. Technical notes are not affected.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'An existing decision to add to or change.' },
+        title: { type: 'string' },
+        decision: { type: 'string', description: "The decision, in the developer's words where possible." },
+        reasoning: { type: 'string' },
+        player_experience: { type: 'string', description: 'The motivation and experience intended for the player.' },
+        alternatives: { type: 'string' },
+        expected: { type: 'string', description: 'What they expect to happen.' },
+        result: { type: 'string', description: 'What did happen, once known.' },
+        why_changed: { type: 'string', description: 'When this replaces an earlier decision.' }
+      }
+    }
+  },
   {
     name: 'list_tasks',
     description:
@@ -532,6 +603,8 @@ const DESKTOP_TOOLS = new Set([
 export interface Grants {
   draft: boolean
   desktop: boolean
+  /** The terminal the session runs in; absent for unattended runs. */
+  terminal?: string
 }
 
 const NO_GRANTS: Grants = { draft: false, desktop: false }
@@ -746,6 +819,21 @@ async function callTool(
   // out of an instruction, not out of a refusal.
   const refusal = refuse(name, grants)
   if (refusal) return textResult(refusal, true)
+
+  switch (name) {
+    case 'ask_creative_questions': {
+      const asked = creative.ask(projectId, grants.terminal ?? null, args.questions)
+      return textResult(
+        `${asked.length === 1 ? 'The question is' : `${asked.length} questions are`} now in front of the developer. The answers will arrive in this chat by themselves, possibly much later. Carry on with anything that does not depend on them; when nothing is left, say briefly what is waiting and end your turn. Do not repeat the questions in your reply.`
+      )
+    }
+    case 'list_creative_decisions':
+      return textResult(describeDecisions(creative.list(projectId)))
+    case 'record_creative_decision': {
+      const item = creative.record(projectId, args)
+      return textResult(`Recorded as ${item.id}: ${item.title}.`)
+    }
+  }
 
   const agentTool = await callAgentTool(name, args)
   if (agentTool) return agentTool
@@ -1130,7 +1218,7 @@ async function handleRpc(
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'deeproject-tasks', version: app.getVersion() },
         instructions:
-          "These tools reach the Notion task board and the Discord bug-report forum linked to this project in Deeproject. Call list_tasks or list_bug_reports first: as well as the ids you will need, they report what a task or report can carry — list_tasks returns the board's `fields`, every column with its allowed options, and list_bug_reports returns the forum's `availableTags`. Fill those in when you create something rather than filing a bare title and correcting it afterwards. get_bug_report returns a report in full with its replies."
+          "These tools reach the Notion task board and the Discord bug-report forum linked to this project in Deeproject. Call list_tasks or list_bug_reports first: as well as the ids you will need, they report what a task or report can carry — list_tasks returns the board's `fields`, every column with its allowed options, and list_bug_reports returns the forum's `availableTags`. Fill those in when you create something rather than filing a bare title and correcting it afterwards. get_bug_report returns a report in full with its replies. Creative decisions belong to the developer: put them with ask_creative_questions, which shows a form in their session, and read what is settled with list_creative_decisions. That history lives in Deeproject, so never keep a creative decisions file in the project."
       })
     }
 
@@ -1189,10 +1277,13 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const auth = req.headers.authorization ?? ''
   const hook = url.pathname.match(/^\/hook\/([^/]+)$/)
   if (hook && req.method === 'POST' && auth === `Bearer ${secret}`) {
-    const event = JSON.parse(await readBody(req)) as unknown
-    // An empty answer means "no opinion": the session is only being observed.
-    res.writeHead(200).end()
-    claudeHooks.emit('event', decodeURIComponent(hook[1]), event)
+    const event = JSON.parse(await readBody(req)) as Record<string, unknown>
+    const terminalId = decodeURIComponent(hook[1])
+    const answer = creative.onHook(terminalId, event)
+    // An empty answer means "no opinion".
+    if (answer) res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer))
+    else res.writeHead(200).end()
+    claudeHooks.emit('event', terminalId, event)
     return
   }
   if (!match || auth !== `Bearer ${secret}`) {
@@ -1208,7 +1299,8 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const granted = new Set((url.searchParams.get('grant') ?? '').split(',').filter(Boolean))
   const grants: Grants = {
     draft: url.searchParams.get('mode') === 'draft',
-    desktop: granted.has('desktop')
+    desktop: granted.has('desktop'),
+    terminal: url.searchParams.get('terminal') ?? undefined
   }
 
   if (req.method === 'DELETE') {
@@ -1367,8 +1459,10 @@ export function writeConfig(projectId: string, grants: SessionGrants = {}): stri
   const params = new URLSearchParams()
   if (grants.draft) params.set('mode', 'draft')
   if (grants.desktop) params.set('grant', 'desktop')
+  if (grants.terminal) params.set('terminal', grants.terminal)
 
   const suffix = [
+    grants.terminal ? grants.terminal.replace(/[^\w-]/g, '_') : null,
     grants.draft ? 'draft' : null,
     grants.browser ? 'browser' : null,
     grants.desktop ? 'desktop' : null
@@ -1411,12 +1505,15 @@ export function isClaudeCommand(command: string): boolean {
  * Append `--mcp-config` to a Claude invocation so the session can reach this
  * project's task tools. Any other command is returned untouched.
  */
-export function augmentClaudeCommand(command: string | null, projectId: string | null): string | null {
+export function augmentClaudeCommand(
+  command: string | null,
+  projectId: string | null,
+  terminalId: string
+): string | null {
   if (!command || !projectId || !mcpReady()) return command
   if (!isClaudeCommand(command)) return command
   // Already wired up by the user; don't fight their flags.
   if (/--mcp-config\b/.test(command)) return command
-  // Attach if any integration is usable for this project.
   /*
     Browser and desktop control are granted here and only here — to a terminal
     a person opened and is sitting in front of. The triage watcher and the
@@ -1426,19 +1523,8 @@ export function augmentClaudeCommand(command: string | null, projectId: string |
   const settings = loadState().settings
   const grants: SessionGrants = {
     browser: settings.browserToolsEnabled === true,
-    desktop: settings.desktopToolsEnabled === true
-  }
-
-  if (
-    !targetFor(projectId) &&
-    !forumFor(projectId) &&
-    !hasRobloxApiKey() &&
-    !hasReplicateKey() &&
-    !armaAvailable() &&
-    !grants.browser &&
-    !grants.desktop
-  ) {
-    return command
+    desktop: settings.desktopToolsEnabled === true,
+    terminal: terminalId
   }
 
   try {

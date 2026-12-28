@@ -95,12 +95,13 @@ for (const id of ['cmd', 'powershell', 'git-bash']) {
     test(`${id}: ${command ? 'the tab command and one typed after it' : 'typed in a plain tab'}`, { skip: !shell, timeout: 45000 }, async () => {
       policy.savePolicy('Be kind.')
       const plugin = policy.policyPlugin()
-      const env = { ...process.env, ...policy.shellEnv(shell, plugin) }
+      const line = policy.withStudioPolicy('claude', plugin)
+      const env = { ...process.env, ...policy.shellEnv(shell, line) }
       const key = Object.keys(env).find((k) => k.toLowerCase() === 'path')
       env[key] = `${bin};${env[key]}`
       const p = nodePty.spawn(
         shell.exe,
-        policy.buildArgs(shell, command && policy.withStudioPolicy(command, plugin), plugin),
+        policy.buildArgs(shell, command && policy.withStudioPolicy(command, plugin), line),
         { cols: 1000, rows: 40, cwd: temp, env, useConpty: true }
       )
       const closed = new Promise((resolve) => p.onExit(resolve))

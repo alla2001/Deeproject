@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
+  CreativeAnswer,
+  CreativeDelivery,
+  CreativeItem,
   AppState,
   ArmaStatus,
   HunterState,
@@ -278,6 +281,14 @@ const api = {
     status: (): Promise<ArmaStatus> => ipcRenderer.invoke('arma:status')
   },
   /** The daily read of what game developers are talking about. */
+  /** Claude's creative questions, and the decisions on record. */
+  creative: {
+    all: (): Promise<Record<string, CreativeItem[]>> => ipcRenderer.invoke('creative:all'),
+    answer: (projectId: string, terminalId: string, answers: CreativeAnswer[]): Promise<CreativeDelivery> =>
+      ipcRenderer.invoke('creative:answer', projectId, terminalId, answers),
+    onChange: (cb: (e: { projectId: string; items: CreativeItem[] }) => void): (() => void) =>
+      on('creative:change', cb)
+  },
   /** Standing instructions every Claude session started here works under. */
   policy: {
     get: (): Promise<string> => ipcRenderer.invoke('policy:get'),

@@ -1,6 +1,15 @@
 import { toggleDictation, useVoice } from '../lib/voice'
 
-export function MicButton({ terminalId, disabled }: { terminalId: string; disabled: boolean }): JSX.Element {
+export function MicButton({
+  terminalId,
+  disabled,
+  into = 'this terminal'
+}: {
+  /** The terminal, or a registered text box, to dictate into. */
+  terminalId: string
+  disabled: boolean
+  into?: string
+}): JSX.Element {
   const phase = useVoice((s) => (s.target === terminalId ? s.phase : 'idle'))
   const level = useVoice((s) => (s.target === terminalId ? s.level : 0))
   const elsewhere = useVoice((s) => s.phase !== 'idle' && s.target !== terminalId)
@@ -11,7 +20,7 @@ export function MicButton({ terminalId, disabled }: { terminalId: string; disabl
       ? 'Listening. Press again to type what you said (Ctrl+Shift+M), or Esc to discard it.'
       : phase === 'transcribing'
         ? 'Writing it down…'
-        : (error ?? 'Dictate into this terminal (Ctrl+Shift+M)')
+        : (error ?? `Dictate into ${into} (Ctrl+Shift+M)`)
 
   return (
     <button

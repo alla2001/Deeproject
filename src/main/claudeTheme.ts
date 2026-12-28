@@ -42,7 +42,15 @@ export function withClaudeTheme(command: string | null, terminalId: string): str
     session.theme = palette.dark ? 'dark-ansi' : 'light-ansi'
   }
   const hooks = hookSettings(terminalId)
-  if (hooks) session.hooks = hooks
+  if (hooks) {
+    session.hooks = hooks
+    // Asking the developer something should not itself need their permission.
+    session.permissions = {
+      allow: ['ask_creative_questions', 'list_creative_decisions', 'record_creative_decision'].map(
+        (tool) => `mcp__deeproject-tasks__${tool}`
+      )
+    }
+  }
   if (Object.keys(session).length === 0) return command
 
   try {

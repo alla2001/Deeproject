@@ -123,15 +123,19 @@ class PtyManager extends EventEmitter {
     const cwd =
       opts.cwd && existsSync(opts.cwd) ? opts.cwd : process.env.USERPROFILE || process.cwd()
     // A Claude session gets this project's Notion task tools bolted on.
-    const themed = withClaudeTheme(
-      augmentClaudeCommand(opts.command, opts.projectId),
-      opts.terminalId
-    )
-    // The studio policy goes on the command here, and on `claude` typed later at
-    // the prompt this shell drops back to.
     const plugin = policyPlugin()
-    const command = themed && withStudioPolicy(themed, plugin)
-    const args = buildArgs(shell, command, plugin)
+    const equip = (line: string | null): string | null => {
+      const themed = withClaudeTheme(
+        augmentClaudeCommand(line, opts.projectId, opts.terminalId),
+        opts.terminalId
+      )
+      return themed && withStudioPolicy(themed, plugin)
+    }
+    const command = equip(opts.command)
+    // `claude` typed later, at the prompt this shell drops back to, gets the
+    // same tools, hooks and policy.
+    const typed = equip('claude')
+    const args = buildArgs(shell, command, typed)
 
     try {
       const p = nodePty.spawn(shell.exe, args, {
@@ -139,7 +143,7 @@ class PtyManager extends EventEmitter {
         cols: Math.max(2, opts.cols || 80),
         rows: Math.max(1, opts.rows || 24),
         cwd,
-        env: { ...this.childEnv(), ...shellEnv(shell, plugin) },
+        env: { ...this.childEnv(), ...shellEnv(shell, typed) },
         useConpty: true
       })
 
@@ -186,6 +190,7 @@ class PtyManager extends EventEmitter {
   }
 
   write(id: string, data: string): void {
+    this.emit('input', { terminalId: id, data })
     this.sessions.get(id)?.pty?.write(data)
   }
 

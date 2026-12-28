@@ -51,6 +51,14 @@ interface Recording {
   close: () => void
 }
 
+/** Text boxes that can be dictated into, by the target name they use. */
+const boxes = new Map<string, (text: string) => void>()
+
+export function registerDictationBox(target: string, insert: (text: string) => void): () => void {
+  boxes.set(target, insert)
+  return () => boxes.delete(target)
+}
+
 let recording: Recording | null = null
 /** Bumped by every start and stop, so a slow start knows it was cancelled. */
 let attempt = 0
@@ -152,6 +160,10 @@ export async function stopDictation(): Promise<void> {
   useVoice.setState({ phase: 'idle', target: null, error: result.ok ? null : (result.error ?? 'Could not transcribe that.') })
   const text = result.text.trim()
   if (!result.ok || !text) return
+  const box = boxes.get(target)
+  if (box) return box(text)
+  // A text box that has gone away since is not a terminal to type into.
+  if (!useStore.getState().terminals.some((t) => t.id === target)) return
   window.api.pty.write(target, useStore.getState().settings.voiceAutoSend ? `${text}\r` : `${text} `)
   getEntry(target)?.term.focus()
 }

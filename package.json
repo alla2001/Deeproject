@@ -12,6 +12,7 @@
     "build": "electron-vite build",
     "test:team": "node --test scripts/team-test.cjs",
     "test:policy": "node --test scripts/policy-test.cjs",
+    "test:creative": "node --test scripts/creative-test.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "dist:dir": "electron-vite build && electron-builder --win --dir --publish never"

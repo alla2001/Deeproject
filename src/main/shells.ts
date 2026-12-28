@@ -142,21 +142,20 @@ const CMD_UTF8 = 'chcp 65001>nul'
  * a raw command line keeps the quotes intact, and cmd's documented `/K` rule
  * strips exactly the outer pair.
  *
- * `claudePlugin` is loaded into any `claude` typed at the prompt as well, by
+ * The flags on `claudeLine` go on any `claude` typed at the prompt as well, by
  * giving the shell its own short definition of that word. Git Bash takes its
  * definition from the environment instead; see `shellEnv`.
  */
 export function buildArgs(
   shell: ShellInfo,
   command: string | null,
-  claudePlugin: string | null = null
+  claudeLine: string | null = null
 ): string[] | string {
   const cmd = command?.trim()
-  const cmdSetup = claudePlugin
-    ? `${CMD_UTF8} && doskey claude=claude --plugin-dir "${claudePlugin}" $*`
-    : CMD_UTF8
-  const psSetup = claudePlugin
-    ? `function claude { & (Get-Command claude -CommandType Application,ExternalScript | Select-Object -First 1) --plugin-dir '${claudePlugin.replace(/'/g, "''")}' @args }`
+  const flags = claudeFlags(claudeLine)
+  const cmdSetup = flags ? `${CMD_UTF8} && doskey claude=claude ${flags} $*` : CMD_UTF8
+  const psSetup = flags
+    ? `function claude { & (Get-Command claude -CommandType Application,ExternalScript | Select-Object -First 1) ${singleQuoted(flags, "''")} @args }`
     : null
 
   if (!cmd) {
@@ -183,10 +182,20 @@ export function buildArgs(
   }
 }
 
-/** What a shell needs in its environment for `claudePlugin` to reach typed commands. */
-export function shellEnv(shell: ShellInfo, claudePlugin: string | null): Record<string, string> {
-  if (!claudePlugin || shell.commandMode !== 'posix') return {}
+/** Everything after the program name, or null when there is nothing to add. */
+function claudeFlags(claudeLine: string | null): string | null {
+  return claudeLine?.replace(/^\s*\S+\s*/, '') || null
+}
+
+/** Paths in single quotes, for shells that expand things inside double ones. */
+function singleQuoted(flags: string, escapedQuote: string): string {
+  return flags.replace(/"([^"]*)"/g, (_m, path: string) => `'${path.replace(/'/g, escapedQuote)}'`)
+}
+
+/** What a shell needs in its environment for those flags to reach typed commands. */
+export function shellEnv(shell: ShellInfo, claudeLine: string | null): Record<string, string> {
+  const flags = claudeFlags(claudeLine)
+  if (!flags || shell.commandMode !== 'posix') return {}
   // Bash turns a variable with this name into a function when it starts.
-  const quoted = claudePlugin.replace(/'/g, "'\\''")
-  return { 'BASH_FUNC_claude%%': `() { command claude --plugin-dir '${quoted}' "$@"; }` }
+  return { 'BASH_FUNC_claude%%': `() { command claude ${singleQuoted(flags, "'\\''")} "$@"; }` }
 }

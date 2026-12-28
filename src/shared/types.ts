@@ -850,6 +850,44 @@ export interface TeamChatEntry {
   at: number | null
 }
 
+// ---- creative questions and decisions --------------------------------------
+
+export interface CreativeItem {
+  id: string
+  status: 'open' | 'decided' | 'skipped'
+  /** The session it belongs to; null when nobody's terminal asked. */
+  terminalId: string | null
+  askedAt: number
+  title: string
+  question: string
+  why?: string
+  evidence?: string
+  /** The work that waits on it. */
+  blocks?: string
+  images?: string[]
+  /** Claude's own thoughts, kept back until the developer has written theirs. */
+  ideas?: string[]
+  recommendation?: string
+  answer?: string
+  answeredAt?: number
+  /** When the session was handed the answer. */
+  deliveredAt?: number
+  reasoning?: string
+  player_experience?: string
+  alternatives?: string
+  expected?: string
+  result?: string
+  earlier?: { answer: string; until: number; whyChanged: string }[]
+}
+
+/** A null answer means the developer skipped the question. */
+export interface CreativeAnswer {
+  id: string
+  answer: string | null
+}
+
+export type CreativeDelivery = 'now' | 'when-done' | 'next-message'
+
 // ---- project analytics -----------------------------------------------------
 
 export interface AnalyticsDay {

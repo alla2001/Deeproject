@@ -21,6 +21,7 @@ import {
   openHunterPanel,
   openTeamPanel
 } from '../lib/actions'
+import { openQuestions, useCreative } from '../lib/creative'
 import { colleaguesOn, describeActivity, isPresent, useTeam } from '../lib/team'
 
 /** Short enough to sit in a sidebar row without pushing the title out. */
@@ -310,6 +311,7 @@ function ProjectGroup({
             !
           </span>
         )}
+        <QuestionsChip projectId={project.id} />
         <TeamChip projectId={project.id} />
         {/* Only while collapsed — expanded projects show state on the Rojo pill. */}
         {collapsed && rojoRunning && (
@@ -423,6 +425,17 @@ function ProjectGroup({
         </div>
       )}
     </div>
+  )
+}
+
+/** Creative questions waiting in this project, whichever session asked. */
+function QuestionsChip({ projectId }: { projectId: string }): JSX.Element | null {
+  const count = useCreative((s) => openQuestions(s.items[projectId]).length)
+  if (count === 0) return null
+  return (
+    <span className="team-chip ask-chip" title="Answer them in any of this project’s sessions">
+      {count === 1 ? '1 question' : `${count} questions`}
+    </span>
   )
 }
 

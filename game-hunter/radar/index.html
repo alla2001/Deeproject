@@ -1,0 +1,70 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Simulation Radar</title>
+<style>
+body{font:13px system-ui,sans-serif;margin:0;background:#111;color:#ddd}
+nav{display:flex;gap:4px;padding:6px;background:#1b1b1b;flex-wrap:wrap;align-items:center}
+nav button,.f button{background:#2a2a2a;color:#ddd;border:1px solid #333;padding:4px 9px;cursor:pointer;border-radius:3px}
+nav button.on{background:#2d5a8a}
+.f{padding:6px;display:flex;gap:6px;flex-wrap:wrap;background:#161616}
+input,select{background:#222;color:#ddd;border:1px solid #333;padding:3px;width:80px}
+table{border-collapse:collapse;width:100%}td,th{padding:3px 5px;border-bottom:1px solid #222;text-align:left;vertical-align:middle}
+th{cursor:pointer;background:#1b1b1b;position:sticky;top:0}img{width:40px;height:40px}img.wide{width:96px;height:auto}
+nav .plat{font-weight:bold;margin-right:4px}nav .plat.on{background:#7a3d8a}
+.pos{color:#5c5}.neg{color:#c55}.r{color:#888;font-size:11px;max-width:260px}a{color:#7af}
+.tag{font-size:11px;padding:1px 4px;border-radius:3px;background:#333}.breakout{background:#a50}.growing{background:#264}
+#side{padding:10px}pre{white-space:pre-wrap}
+</style></head><body>
+<nav id="nav"></nav>
+<div class="f" id="filters">
+ text<input id="text"> min CCU<input id="minccu"> max CCU<input id="maxccu"> min rel<input id="minrel"> min opp<input id="minopp"> min 24h%<input id="ming"> max age(d)<input id="maxage">
+ cat<select id="cat"><option></option></select>
+ status<select id="status"><option value="">any</option><option value="growing+">growing or breakout</option><option value="growing">growing</option><option value="breakout">breakout</option></select><button onclick="load()">apply</button>
+ <span style="flex:1"></span><input id="addurl" style="width:260px"><button onclick="add()">add</button><button onclick="post('/api/scan',{}).then(()=>alert2('scan requested'))">scan now</button>
+</div>
+<div id="main"></div>
+<script>
+const V=[["emerging","Emerging"],["new","Newly discovered"],["fastest","Fastest growing"],["all","All tracked"],["favorites","Favorites"],["ignored","Ignored"],["devs","Developers"],["health","Scanner health"],["settings","Settings"]];
+let view="emerging",sort="",asc=0,P=location.hash.slice(1)||"roblox",PLATS=["roblox"];
+const $=id=>document.getElementById(id);
+const SV=()=>P=="steam"?[...V.slice(0,3),["upcoming","Upcoming (pre-release)"],...V.slice(3)]:V;
+function drawNav(){nav.innerHTML='<a href="/my-games" style="color:#d6caff;background:#392b51;padding:6px 12px;text-decoration:none;border-radius:5px;font-weight:700;margin-right:8px">My games</a>'+PLATS.map(p=>`<button class="plat${p==P?' on':''}" onclick="plat('${p}')">${p=="steam"?"Steam":"Roblox"}</button>`).join("")+" &nbsp; "+SV().map(([k,n])=>`<button id="b_${k}" class="${k==view?'on':''}" onclick="go('${k}')">${n}</button>`).join("");
+ addurl.placeholder=P=="steam"?"store.steampowered.com/app/... URL or app ID":"roblox.com/games/... URL or universe ID"}
+function plat(p){P=p;location.hash=p;if(view=="upcoming"&&p!="steam")view="emerging";sort="";loadCats();go(view)}
+function loadCats(){fetch("/api/cats?p="+P).then(r=>r.json()).then(c=>cat.innerHTML="<option></option>"+c.map(x=>`<option>${x}</option>`).join(""))}
+function alert2(m){document.title=m;setTimeout(()=>document.title="Simulation Radar",2000)}
+const post=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify({...b,p:P})}).then(r=>r.json());
+const get=u=>fetch(u+(u.includes("?")?"&":"?")+"p="+P).then(r=>r.json());
+function go(v){view=v;drawNav();load()}
+const pct=x=>x==null?"–":`<span class="${x>=0?'pos':'neg'}">${x>0?'+':''}${Math.round(x)}%</span>`;
+const age=c=>c?Math.round((Date.now()-Date.parse(c))/864e5)+"d":"–";
+const d=t=>t?new Date(t*1000).toISOString().slice(0,10):"–";
+function add(){post("/api/add",{url:$("addurl").value}).then(()=>{$("addurl").value="";alert2("queued")})}
+function mark(id,f,v){post("/api/mark",{id,field:f,value:v}).then(load)}
+function srt(c){if(sort==c)asc=!asc;else{sort=c;asc=0}load()}
+async function spark(id,el){const h=await get("/api/history?id="+id);if(h.length<2){el.textContent="no history yet";return}
+ const t0=h[0][0],t1=h[h.length-1][0],m=Math.max(...h.map(x=>x[1]),1);
+ const pts=h.map(x=>`${((x[0]-t0)/(t1-t0||1)*300).toFixed(1)},${(40-x[1]/m*38).toFixed(1)}`).join(" ");
+ el.innerHTML=`<svg width=300 height=42><polyline fill=none stroke=#5af points="${pts}"/></svg> <small>peak ${m} · ${h.length} pts · ${((t1-t0)/3600).toFixed(1)}h</small>`}
+async function load(){
+ if(view=="health")return health(); if(view=="devs")return devs(); if(view=="settings"){main.innerHTML="<div id=side>Edit <b>config.yaml</b> in the app folder (thresholds, keywords, seeds, watched groups, Discord webhook; Steam settings are under <b>steam:</b>), then run stop.bat and start.bat.</div>";return}
+ const q=new URLSearchParams({view,p:P});["text","minccu","maxccu","minrel","minopp","ming","maxage","cat","status"].forEach(k=>$(k).value&&q.set(k,$(k).value));if(sort){q.set("sort",sort);if(asc)q.set("asc",1)}
+ const g=await (await fetch("/api/games?"+q)).json();
+ const H=[["","",0],["name","Game"],["ccu","CCU"],["g1","1h"],["g6","6h"],["g24","24h"],["created","Age"],["first_seen","Found"],["session_min","Sess.*"],["relevance","Rel"],["opportunity","Opp"],["category","Category"],["","Why / actions",0]];
+ main.innerHTML=`<table><tr>${H.map(([c,n])=>`<th onclick="${c?`srt('${c}')`:''}">${n}</th>`).join("")}</tr>${g.map(r=>`<tr>
+ <td>${r.thumb?`<img src="${r.thumb}" class="${P=="steam"?"wide":""}">`:""}</td>
+ <td><a href="${r.url||"https://www.roblox.com/games/"+r.root_place_id}" target=_blank>${r.name}</a> ${r.upcoming?`<span class="tag">upcoming</span>`:""} ${r.status?`<span class="tag ${r.status}">${r.status}</span>`:""}<br><small>${r.creator_name||""}</small><div id="s${r.universe_id}" style="cursor:pointer;color:#666" onclick="spark(${r.universe_id},this)">▸ chart</div></td>
+ <td><b>${r.upcoming?"–":r.ccu}</b><br><small>pk ${r.peak_ccu||"–"}</small>${r.up!=null&&P=="steam"?`<br><small>${(r.up+r.down).toLocaleString()} rev ${Math.round(100*r.up/Math.max(r.up+r.down,1))}%</small>`:""}</td><td>${pct(r.g1)}</td><td>${pct(r.g6)}</td><td>${pct(r.g24)}</td>
+ <td>${age(r.created)}</td><td>${d(r.first_seen)}</td><td>${r.session_min==null?"–":r.session_min+"m"}</td>
+ <td>${r.relevance??"–"}</td><td><b>${r.opportunity??"–"}</b></td><td>${r.category||""}</td>
+ <td class=r>${r.reason||""}${r.tags?`<br><small>tags: ${r.tags}</small>`:""}<br><small>${r.sources||""}</small><br>
+ <button onclick="mark(${r.universe_id},'favorite',${r.favorite?0:1})">${r.favorite?"★":"☆"}</button>
+ <button onclick="mark(${r.universe_id},'manual','relevant')">✓rel</button><button onclick="mark(${r.universe_id},'manual','irrelevant')">✗irr</button>
+ <button onclick="mark(${r.universe_id},'ignored',${r.ignored?0:1})">${r.ignored?"unignore":"ignore"}</button></td></tr>`).join("")}</table>
+ <p style="color:#777;padding:6px">${g.length} games. *Session = estimate (integrated CCU ÷ visits gained, 24h window); blank when data is insufficient${P=="steam"?" — Steam publishes no visit counts, so it is never shown for Steam games":""}. Growth % uses a 10-CCU baseline floor.</p>`}
+async function health(){const h=await get("/api/health");
+ main.innerHTML=`<div id=side><h3>Scanner ${h.alive?"<span class=pos>running</span>":"<span class=neg>NOT running</span>"}</h3><pre>${JSON.stringify({counts:h.counts,heartbeat:h.heartbeat,discovered_by_source:h.sources},null,1)}</pre>
+ <h4>Recent discovery cycles</h4><pre>${h.discovery.map(x=>`${d(x.ts)} ${new Date(x.ts*1000).toLocaleTimeString()} new=${x.new} secs=${x.secs} req=${x.requests} 429s=${x.rate_limited}`).join("\n")}</pre>
+ <h4>Alert history</h4><pre>${h.alerts.map(a=>`${new Date(a.ts*1000).toLocaleString()} [${a.kind}] ${a.name}: ${a.msg}`).join("\n")||"none yet"}</pre></div>`}
+async function devs(){const r=await get("/api/developers");
+ main.innerHTML=`<table><tr><th>Developer</th><th>Type</th><th>Games</th><th>Best rel</th><th>Watched</th></tr>${r.map(x=>`<tr><td>${x.name||x.creator_id}</td><td>${x.creator_type}</td><td>${x.n}</td><td>${x.best??"–"}</td><td><button onclick="post('/api/watch',{id:${JSON.stringify(x.creator_id).replace(/"/g,"&quot;")},type:'${x.creator_type}',value:${x.watched?0:1}}).then(devs)">${x.watched?"★ watched":"watch"}</button></td></tr>`).join("")}</table>`}
+fetch("/api/platforms").then(r=>r.json()).then(p=>{PLATS=p;if(!p.includes(P))P="roblox";loadCats();go("emerging")});setInterval(()=>{if(["emerging","fastest","new"].includes(view)&&!document.querySelector("svg"))load()},60000);
+</script></body></html>

@@ -1,0 +1,4 @@
+aiohttp>=3.9
+pyyaml>=6.0
+# optional semantic classifier (CPU, ~90MB model + torch): uncomment or let setup.bat ask
+# sentence-transformers>=3.0

@@ -1,0 +1,12 @@
+const fs=require('fs'),assert=require('node:assert/strict')
+const html=fs.readFileSync('radar/portfolio.html','utf8')
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Function(m[1])
+const derive=new Function('view','fitTab','data',html.slice(html.indexOf('function latest('),html.indexOf('function show('))+';return derive')('Engagement','Audience fit',{cloudConfigured:false})
+const x={browserFit:{avg:88},insights:{overview:{avgSessionMinutes:77}},visits:42000}
+assert.equal(derive(x).session,undefined)
+assert.equal(derive(x).source,'API key needed')
+const y=derive({...x,daily:{'2026-12-22':{session:8.2,visits:42},'2026-12-23':{dau:900},'2026-12-21':{d1:.12}}})
+assert.equal(y.session,8.2)
+assert.equal(y.sessions,42)
+assert.equal(y.cohort,'2026-12-21')
+console.log('Engagement source checks passed')

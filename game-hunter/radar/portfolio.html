@@ -1,0 +1,161 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My games · Game Hunter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101117;color:#f1f2fa;font:14px/1.5 "Segoe UI",sans-serif;color-scheme:dark;--line:#30313e;--accent:#baa6ff;--mint:#61dbc1;--dim:#a0a3b6}header{border-bottom:1px solid var(--line);background:#16171e}nav,main{width:min(94%,1440px);margin:auto}nav,.flex,.tools,.identity,.tabs{display:flex;align-items:center;gap:12px}nav{height:66px;gap:24px}nav strong{font-size:18px;letter-spacing:-.5px;display:flex;align-items:center;gap:10px;margin-right:12px}nav svg{width:33px}nav a,nav>b{display:flex;height:100%;align-items:center}nav>b{box-shadow:inset 0 -3px var(--accent);color:var(--accent)}a{color:var(--accent);text-decoration:none}nav a,small,.muted,p{color:var(--dim)}small{font-size:12px;display:block;font-weight:400}main{padding:30px 0 60px}.flex{justify-content:space-between;flex-wrap:wrap}h1,h2,h3,p{margin:0}h1{font-size:30px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.6px}h3{font-size:16px}button,input,select,.link{border-radius:8px;border:1px solid #383948;background:#20212c;color:inherit;padding:9px 14px;font:inherit;cursor:pointer}button:hover,.link:hover,select:hover{background:#2b2d3b}button:disabled{opacity:.55}input{cursor:text;width:220px;background:#15161d}button.primary{background:#bba4ff;color:#1c103a;font-weight:650;border-color:transparent}.right{margin-left:auto}.tools,.tabs{flex-wrap:wrap;gap:7px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0}.card,.panel,details{background:#191a23;border:1px solid var(--line);border-radius:14px}.card{padding:17px 20px;min-width:0}.card strong{display:block;font-size:29px;letter-spacing:-.85px;font-weight:650;margin:5px 0}.card:first-child{background:linear-gradient(120deg,#302746,#1f1c32);border-color:#51446d}.card span,.card small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}.dot{display:inline-block;background:var(--mint);width:8px;height:8px;border-radius:50%;margin-right:7px}.dist{display:flex;height:6px;border-radius:4px;overflow:hidden;margin:9px 0}.dist i{display:block}.panel{overflow:hidden}.bar{padding:17px}.tabs button{background:none;border-color:transparent;color:var(--dim);padding:7px 11px;font-weight:600}.tabs .sel{background:#39304e;color:#d4c5ff}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}th,td{padding:12px 15px;border-top:1px solid #292b37}th{color:var(--dim);font-weight:600;background:#15161e;font-size:12px}th button{background:none;padding:0;border:0;font-size:12px}th:first-child,td:first-child{text-align:left}td img,.pic{width:45px;height:45px;border-radius:9px;object-fit:cover;background:#313244;display:grid;place-items:center}.identity{max-width:340px;text-align:left}.identity div{min-width:0}.identity b,.identity small{display:block;overflow:hidden;text-overflow:ellipsis}.identity b{font-weight:600}.star,.plain{padding:0;background:none;border:0;font-size:20px;color:#87889e}.plain{font:inherit;min-width:0;text-align:left;overflow:hidden}.star.on{color:#ffcc77}.ccu{font-weight:650}.track{width:80px;background:#30303f;height:4px;margin:6px 0 0 auto;border-radius:5px}.track i{display:block;height:100%;border-radius:5px;background:var(--accent)}.green{color:var(--mint)}.amber{color:#ffbe81}.dim{color:#73768b}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#222430}.foot{padding:15px 18px;font-size:13px;color:var(--dim);border-top:1px solid var(--line)}
+dialog{background:#181923;border:1px solid #393b4a;width:min(650px,98vw);max-height:90vh;color:inherit;border-radius:18px;padding:24px}dialog::backdrop{background:#07080cc2}dialog h3{margin:20px 0 7px}dialog p,details p{margin:9px 0;font-size:13px}dialog table{font-size:13px}dialog th,dialog td{padding:8px}dialog svg{width:100%;background:#13141d;border-radius:8px}details{padding:16px 20px;margin:16px 0}summary{cursor:pointer;color:var(--accent);font-weight:600}.empty{padding:32px;text-align:center!important}.status{font-size:13px;color:var(--dim)}@media(max-width:860px){.cards{grid-template-columns:1fr 1fr}.card{padding:12px}nav{gap:13px}nav strong{margin:0;font-size:15px}.card strong{font-size:23px}.hide{display:none}.identity{max-width:245px}.bar{padding:10px}input{width:170px}nav button{padding:5px 8px}nav{font-size:12px}main{padding-top:16px}}
+svg.fit-plot{cursor:crosshair;display:block}
+.fit-plot *{pointer-events:none}
+.fit-tip{position:fixed;z-index:15;pointer-events:none;background:#13141ef7;color:#f3f4fa;border:1px solid #51546b;border-radius:11px;padding:13px 15px;width:min(317px,calc(100vw - 16px));box-shadow:0 10px 36px #0007;font-size:13px;font-variant-numeric:tabular-nums}
+.fit-name{display:flex;gap:12px;justify-content:space-between;margin:4px 0}
+.fit-name strong,.fit-name strong+b{font-size:16px}
+.fit-near{border-top:1px solid #393b4e;padding-top:8px;margin-top:9px;color:#acb1c8;font-size:12px}
+.aud-tag{display:inline-block;background:#30333f;color:#bdc0d0;font-size:11px;font-weight:600;letter-spacing:.1px;line-height:18px;border-radius:5px;padding:0 7px;margin-top:3px}
+.aud-tag.broad{background:#163d36;color:#80efd4}.aud-tag.niche{background:#382e55;color:#d4bdff}.aud-tag.shallow{background:#463423;color:#ffcd87}.aud-tag.weak{background:#472932;color:#ffa3ac}
+#drawer .aud-tag{font-size:13px;padding:3px 10px;margin-top:14px}
+</style></head><body>
+<header><nav><strong><svg viewBox="0 0 36 36" fill="none" stroke="#bca6ff" stroke-width="2.5"><circle cx="18" cy="18" r="15"/><circle cx="18" cy="18" r="8" stroke-opacity=".5"/><path d="M18 18 30 6"/><circle cx="18" cy="18" r="2" fill="#bca6ff"/></svg>Game Hunter</strong><a href="/">Discover</a><b>My games</b><a href="#browser" id="browserLink">Sessions</a><button id="setup" class="right">Sources</button></nav></header>
+<main><div class="flex"><div><h1>My games</h1><div id="status" class="status">Loading portfolio…</div></div><div class="tools"><button id="csv">Export CSV</button><button id="refresh" class="primary">↻ &nbsp; Refresh</button></div></div>
+<div class="cards" id="cards"></div>
+<details id="browser" class="panel"><summary>Browser sessions · recent playtime</summary>
+<div class="tools"><button id="pauseSync">Pause sync</button><button id="runSync">Sync now</button><span id="syncInfo" role="status"></span></div>
+<p id="syncResults"></p>
+<details><summary>Results by game</summary><div id="syncGames" style="max-height:240px;overflow:auto;padding:12px"></div></details>
+<p>Browser sync is optional. To run it, resume sync and immediately <a href="/session-worker" target="_blank" rel="noopener">open the sync window</a>. Keep it focused. Switching away interrupts the pass. Game Hunter checks every 30 minutes while enabled. Public stats refresh independently.</p>
+<div class="tools" style="flex-wrap:wrap"><select id="sessionGame" aria-label="Session game" style="max-width:55%"></select>
+<button id="readBrowser" class="primary">Import from Chrome</button></div>
+<p>Opens Creator Hub in a separate window. Keep it open on Sessions until the import finishes. Use Chrome signed in to Roblox with English labels and the default one-day filter.</p>
+<p id="readStatus" role="status" style="color:var(--mint)"></p>
+<div id="sessionReport"></div></details>
+<section class="panel"><div class="bar flex"><div class="tabs" id="tabs"></div><div class="tools"><input type="search" id="q" placeholder="Search games or creators…" aria-label="Search games or creators"><select id="audFilter" aria-label="Audience tag"><option value="">All audience tags</option></select><select id="filter" aria-label="Filter games"><option value="">All games</option><option id="review" value="review">Outside portfolio</option><option value="pin">Starred</option><option value="live">Playing now</option><option value="private">With analytics</option><option value="attention">Needs attention</option></select></div></div>
+<div id="sourceBar" class="tools" style="padding:0 22px 10px;display:none"><label>Curve source <select id="curveSource"><option value="auto">Best available</option><option value="browser">Chrome · all sessions</option><option value="sessions">Calculated from session times</option><option value="official">Roblox checkpoints</option><option value="analytica">Analytica checkpoints</option></select></label><small id="durationStatus"></small></div><div id="fitpanel" style="padding:10px 22px 20px" hidden></div><div class="scroll"><table><thead id="head"></thead><tbody id="list"></tbody></table></div><div class="foot" id="foot"></div></section>
+<details id="sources"><summary>Data sources & coverage</summary><p id="coverage"></p>
+<p>Public stats refresh every five minutes. Every 30 minutes Game Hunter checks the account and public catalogs of current groups. Membership alone leaves a game outside the portfolio. Owned games, known projects, verified Creator Hub access and your manual choices count. Choose Outside portfolio to restore a removed game. Stale games are excluded from live totals.</p>
+<p>Roblox daily metrics use UTC dates. To enable ongoing private reports, supply read-only Open Cloud keys scoped to universe.analytics:read for the games you manage. Set ROBLOX_ANALYTICS_KEY locally or place one key per line in <code>%USERPROFILE%\.game-hunter\analytics.keys</code> outside the project. Game Hunter checks for new keys every 15 seconds. Keep keys private. <a href="https://create.roblox.com/docs/cloud/guides/analytics" target="_blank" rel="noopener">Roblox setup guide ↗</a></p>
+<p>Analytica measures new players’ first sessions and groups touch devices without keyboards as mobile. Only exact universe matches are included. Private sources refresh every six hours. Refresh also requests Roblox reports. Historical Roblox and Analytica exports remain dated. Missing data shows a dash.</p></details></main>
+<dialog id="drawer"></dialog>
+<script>
+const $=id=>document.getElementById(id),fmt=x=>x==null?'—':x.toLocaleString('en-US'),pct=x=>x==null?'—':(100*x).toFixed(1)+'%',min=x=>x==null?'—':x.toFixed(1)+'m',esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),date=t=>new Date(t*1000).toLocaleString('en-GB',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}),delta=x=>x==null?'—':(x>0?'+':'')+fmt(x)
+let data,rows=[],view='Overview',sort='ccu',dir=-1,pins=new Set(JSON.parse(localStorage.getItem('ghStars')||'[]'))
+const columns={Overview:['title','ccu','delta','gain','visits','favorites','approval','updated'],Engagement:['title','source','period','dau','session','sessions','d1','revenue'],Devices:['title','source','period','pc','phone','tablet','gap']}
+const labels={title:'Experience',ccu:'Playing now',delta:'24h CCU ±',gain:'24h visits',visits:'Total visits',favorites:'Favorites',approval:'Approval',updated:'Updated',dau:'DAU',session:'Avg session',d1:'Day 1',sessions:'Sessions',revenue:'Robux',pc:'Computer',phone:'Phone / mobile',tablet:'Tablet',gap:'Mobile vs PC',source:'Source',period:'Period'}
+function latest(o){return Object.keys(o||{}).sort().at(-1)}
+function derive(g){
+ const dates=Object.keys(g.daily||{}).sort()
+ const d=dates.filter(day=>g.daily[day].session!=null).at(-1)||dates.filter(day=>g.daily[day].dau!=null).at(-1)
+ const cohort=dates.filter(day=>g.daily[day].d1!=null).at(-1)
+ const v=latest(g.devices)
+ let dev,source,period,values={}
+ if(view==='Devices'&&v){dev=Object.entries(g.devices[v]).map(([value,avgMinutes])=>({value,avgMinutes}));source='Roblox';period=v}
+ else if(view==='Devices'&&g.baseline){dev=g.baseline;source='Roblox';period='Dec 14–20, 2026'}
+ else if(view!=='Devices'&&d){
+  const r=g.daily[d]
+  values={session:r.session,dau:r.dau,sessions:r.visits,revenue:r.revenue,d1:g.daily[cohort]?.d1,cohort}
+  source=g.cloudResult==='Updated'?'Roblox API':'Roblox · saved'
+  period=d
+ }
+ if(!source&&view==='Engagement')source=g.cloudResult||(!data.cloudConfigured?'API key needed':data.cloudBusy?'Queued':'No Roblox report')
+ let find=(...names)=>dev?.find(r=>names.includes(r.value)),pc=find('desktop','Computer')?.avgMinutes,phone=find('Phone','mobile')?.avgMinutes,tablet=find('Tablet')?.avgMinutes
+ let fresh=g.at>Date.now()/1000-600,approval=g.up+g.down?g.up/(g.up+g.down):null
+ let gap=pc&&phone!=null?phone/pc-1:null
+ const fit=view===fitTab?fitData(g):null
+ return {...g,...values,...(fit?audienceTag(fit):{}),source,period,pc,phone,tablet,gap,approval,...(view===fitTab?fit:{}),ccu:fresh?g.ccu:null,flag:(g.up+g.down>=20&&approval<.7)||gap<=-.2||(g.delta<=-10&&g.delta<=-(g.ccu-g.delta)*.25)}
+}
+function show(k,g){
+ let x=g[k];if(x==null)return '—'
+ if(['s1','s5','s10','s20','s30','depth','return10','approval','early','d1','gap'].includes(k))return pct(x)
+ if(['capped','average','phone','pc','tablet','session'].includes(k))return min(x)
+ if(k==='updated')return x.slice(0,10)
+ return k==='delta'?delta(x):fmt(x)
+}
+
+let included=new Set(JSON.parse(localStorage.getItem('ghInclude')||'[]'))
+let removed=new Set(JSON.parse(localStorage.getItem('ghRemoved')||'[]'))
+const owned=g=>!removed.has(g.id)&&(!!g.ownership||included.has(g.id))
+function render(){
+ const all=data.games.filter(owned).map(derive),live=all.filter(g=>g.ccu!=null).sort((a,b)=>b.ccu-a.ccu),sum=k=>live.reduce((s,g)=>s+(g[k]||0),0),cc=sum('ccu')
+ let groups=live.filter(g=>g.ccu>0),fresh=live.length,extra=data.games.length-all.length
+ $('status').innerHTML=(fresh?'<i class="dot"></i>':'')+fresh+' / '+all.length+' games current · '+(fresh?'Updated '+date(Math.max(...live.map(g=>g.at))):esc(data.status))+(data.busy?' · Refreshing…':'')
+ $('coverage').textContent=data.status+' · '+data.private+' · '+extra+' games outside your portfolio. Public stats and private analytics update separately.'
+ $('refresh').disabled=data.busy||Date.now()/1000-data.checked<30
+ $('cards').innerHTML=[['Playing now',fresh?fmt(cc):'—','Concurrent players'],['Active games',fresh?groups.length+' / '+all.length:'—','At least one player'],['Lifetime visits',fresh?fmt(sum('visits')):'—','Across current games'],['Most played',groups.length?fmt(groups[0].ccu):'—',groups.length?esc(groups[0].title)+' · '+pct(groups[0].ccu/cc):'No active games']].map(([label,value,note],i)=>'<div class="card"><span>'+label+'</span><strong>'+value+'</strong><small>'+note+'</small></div>').join('')
+ $('tabs').innerHTML=Object.keys(columns).map(k=>'<button data-view="'+k+'" class="'+(view===k?'sel':'')+'">'+k+'</button>').join('')
+ $('review').textContent='Outside portfolio ('+extra+')'
+ $('audFilter').hidden=view!==fitTab
+ $('audFilter').style.display=view===fitTab?'':'none'
+ if(view!==fitTab)$('audFilter').value=''
+ if(view==='Engagement'||view==='Devices'){
+  $('status').textContent=data.cloudStatus+' · '+all.filter(g=>g.period).length+' of '+all.length+' games with Roblox reports · UTC'
+  if(data.cloudBusy)$('refresh').disabled=true
+ }
+ let term=$('q').value.toLowerCase(),filter=$('filter').value
+ if(!$('reviewNotice'))$('sourceBar').insertAdjacentHTML('beforebegin','<p id="reviewNotice" style="padding:0 22px"></p>')
+ $('reviewNotice').hidden=filter!=='review'
+ if(filter==='review'){
+  const verified=all.filter(g=>g.verifiedAccess&&g.memberGroup)
+  $('reviewNotice').innerHTML='Outside portfolio shows unverified or removed games. Verified games move to All games. '+(verified.length?'<button id="showVerified">View verified games ('+verified.length+')</button>':'')
+  if($('showVerified'))$('showVerified').onclick=()=>{$('filter').value='';$('q').value='';$('audFilter').value='';render()}
+ }
+ rows=(filter==='review'?data.games.filter(g=>!owned(g)).map(derive):all).filter(g=>(!$('audFilter').value||g.tagKey===$('audFilter').value)&&(g.title+' '+g.name+' '+g.owner+' '+g.id).toLowerCase().includes(term)&&(!filter||filter==='review'||filter==='pin'&&pins.has(g.id)||filter==='live'&&g.ccu>0||filter==='private'&&g.period||filter==='attention'&&g.flag))
+ rows.sort((a,b)=>{if(a[sort]==null||b[sort]==null)return (a[sort]==null)-(b[sort]==null);return dir*(typeof a[sort]==='string'?a[sort].localeCompare(b[sort]):a[sort]-b[sort])})
+ const cols=columns[view]
+ fitPanel()
+ $('head').innerHTML='<tr>'+cols.map(k=>'<th><button data-sort="'+k+'">'+labels[k]+(sort===k?(dir<0?' ↓':' ↑'):'')+'</button></th>').join('')+'</tr>'
+ $('list').innerHTML=rows.map(g=>'<tr data-id="'+g.id+'"><td><div class="identity"><button aria-label="Star '+esc(g.title)+'" class="star '+(pins.has(g.id)?'on':'')+'" data-star="'+g.id+'">'+(pins.has(g.id)?'★':'☆')+'</button>'+(g.thumb?'<img alt="" loading="lazy" src="'+esc(g.thumb)+'">':'<span class="pic">GH</span>')+'<button class="plain"><b>'+esc(g.title)+'</b><small>'+esc(g.owner)+'</small>'+(view===fitTab?badge(g):'')+'</button></div></td>'+cols.slice(1).map(k=>'<td class="'+(g[k]==null?'dim':k==='ccu'?'ccu':k==='gap'||k==='delta'?(g[k]<0?'amber':'green'):k==='approval'?(g[k]<.7?'amber':'green'):'')+'">'+esc(show(k,g))+(k==='signal'&&g.curve?'<small>'+esc(g.period)+'</small>':'')+(k==='d1'&&g.cohort?'<small>'+g.cohort+'</small>':'')+(k==='ccu'&&g.ccu?'<div class="track"><i style="width:'+Math.min(100,Math.max(3,100*g.ccu/(groups[0]?.ccu||1)))+'%"></i></div>':'')+'</td>').join('')+'</tr>').join('')||'<tr><td class="empty" colspan="9">No matching games. Try a different search or filter.</td></tr>'
+ $('foot').textContent=rows.length+' games · '+(filter==='review'?'Select a game to add it in this browser. Group membership alone does not qualify.':view===fitTab?'Choose a game for counts and confidence intervals. Missing averages or returns are unavailable. S30 / S10 divides the two survival rates.':filter==='attention'?'Flags below 70% approval with 20+ votes, a 20% mobile gap or a 25% CCU drop of at least 10.':view==='Overview'?'Select a game for trends and analytics. Dashes mean no comparable sample yet.':view==='Devices'?'Average minutes. Analytica combines phones and tablets. Small samples can swing widely.':'Roblox daily metrics only. Day 1 shows its own cohort date. Missing data stays blank. Select a game for dated details.')
+}
+function table(head,values){
+ return '<div class="scroll"><table><tr>'+head.map(v=>'<th>'+esc(v)+'</th>').join('')+'</tr>'+values.map(r=>'<tr>'+r.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table></div>'
+}
+function trend(h){
+ if(h.length<2)return '<p>Collecting samples every five minutes.</p>'
+ let lo=Math.min(...h.map(x=>x[1])),hi=Math.max(...h.map(x=>x[1])),first=h[0][0],last=h.at(-1)[0]
+ let pts=h.map(([t,v])=>[14+532*(t-first)/Math.max(1,last-first),hi===lo?65:112-94*(v-lo)/(hi-lo)])
+ return '<svg viewBox="0 0 560 130"><path fill="#a78bfa20" d="M14 125 L'+pts.join(' ')+' L546 125Z"/><polyline stroke="#bea7ff" stroke-width="2" points="'+pts.join(' ')+'" fill="none"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#c4acff"><title>'+date(h[i][0])+' · '+fmt(h[i][1])+' players</title></circle>').join('')+'</svg><small>'+date(first)+' – '+date(last)+' · Low '+fmt(lo)+' · Peak '+fmt(hi)+'</small>'
+}
+async function detail(id){
+ let g=derive(data.games.find(x=>x.id===id)),a=g.insights,html='<div class="flex"><h2>'+esc(g.title)+'</h2><button id="close">Close ×</button></div><p>'+esc(g.name)+' · '+esc(g.owner)+'</p><div class="tools"><a class="link" href="https://www.roblox.com/games/'+g.place+'" target="_blank" rel="noopener">Roblox ↗</a><a class="link" target="_blank" rel="noopener" href="https://create.roblox.com/dashboard/creations/experiences/'+id+'/overview">Creator Hub ↗</a>'+('<button id="include">'+(owned(g)?'Remove from portfolio':'Include in portfolio')+'</button>')+'</div>'
+ html+='<small style="margin-top:12px">'+esc(owned(g)?(g.ownership||'Added by you'):'Outside portfolio')+'</small>'
+ if(view===fitTab)html+='<div>'+badge(g)+'</div><p>'+esc(g.tagWhy)+'</p>'
+ if(view===fitTab)html+=fitDetail(g)
+ html+='<h3>Concurrent players · last 30 days</h3><div id="chart" data-game="'+id+'">Loading…</div><p>Last sample '+date(g.at)+' · '+fmt(g.up)+' upvotes · '+fmt(g.down)+' downvotes</p>'
+ if(g.daily)html+='<h3>Roblox · daily results (UTC)</h3>'+table(['Day','DAU','Sessions','Average','Day 1','Robux'],Object.entries(g.daily).sort().reverse().map(([day,r])=>[day,fmt(r.dau),fmt(r.visits),min(r.session),pct(r.d1),fmt(r.revenue)]))
+ if(latest(g.devices))html+='<h3>Roblox · average session</h3>'+table(['Day','Computer','Phone','Tablet'],Object.entries(g.devices).sort().reverse().map(([d,r])=>[d,min(r.Computer),min(r.Phone),min(r.Tablet)]))
+ if(g.baseline&&view===fitTab)html+='<h3>Roblox · Dec 14–20, 2026</h3><p>Average across all sessions and first-session survival among new players.</p>'+table(['Device','New','Average','2 min','5 min','10 min'],g.baseline.map(r=>[r.value,fmt(r.players),min(r.avgMinutes),pct(1-r.earlyQuitRate),pct(r.m5),pct(r.m10)]))
+ if(a&&view===fitTab){
+ html+='<h3>Analytica · new players</h3><p>'+a.days+' days ending '+esc(a.date)+' · First sessions</p>'+table(['Device','Players','Average','Quit <2m','Day 1'],a.platform.map(r=>[r.value,fmt(r.players),min(r.avgMinutes),pct(r.earlyQuitRate),pct(r.d1Rate)]))
+ for(let f of a.funnels||[]){let list=f.rows.filter(r=>['mobile','desktop','console'].includes(r.platform));if(list.length)html+='<h3>Player progression</h3>'+table(['Step',...list.map(r=>r.platform)],f.labels.map((l,i)=>[l.replaceAll('_',' '),...list.map(r=>pct(r.rates[i]))]))}
+ }
+ if(!g.daily&&!a&&!g.baseline)html+='<p>No private data connected for this experience. See Sources for setup.</p>'
+ if(view==='Engagement'&&!g.period)html+='<p>'+esc(g.source)+' · Roblox analytics access must cover universe '+id+'.</p>'
+ if(g.idea)html+='<h3>Test idea · Dec 20 review</h3><p>'+esc(g.idea)+'</p>'
+ $('drawer').innerHTML=html;$('drawer').showModal();$('drawer').scrollTop=0;$('close').onclick=()=>$('drawer').close()
+ if($('include'))$('include').onclick=()=>{if(owned(g)){removed.add(id);included.delete(id)}else{removed.delete(id);included.add(id)}
+ localStorage.setItem('ghInclude',JSON.stringify([...included]));localStorage.setItem('ghRemoved',JSON.stringify([...removed]));$('drawer').close();render();sessionChoices()}
+ let h=await fetch('/api/portfolio/history?id='+id).then(r=>r.json());if($('chart')?.dataset.game==id)$('chart').innerHTML=trend(h)
+}
+function toggle(set,id,key){if(set.has(id))set.delete(id);else set.add(id);localStorage.setItem(key,JSON.stringify([...set]));render()}
+$('list').onclick=e=>{let r=e.target.closest('tr[data-id]');if(!r)return;let id=+r.dataset.id;if(e.target.dataset.star)toggle(pins,id,'ghStars');else detail(id)}
+$('head').onclick=e=>{let k=e.target.dataset.sort;if(k){dir=sort===k?-dir:k==='title'?1:-1;sort=k;render()}}
+$('tabs').onclick=e=>{if(e.target.dataset.view){view=e.target.dataset.view;history.replaceState(null,'',view===fitTab?'#fit':view==='Engagement'?'#engagement':location.pathname);sort=view===fitTab?'s10':view==='Overview'?'ccu':view==='Devices'?'gap':'period';dir=view==='Devices'?1:-1;render()}}
+$('q').oninput=$('filter').onchange=render
+$('setup').onclick=()=>{$('sources').open=true;$('sources').scrollIntoView({behavior:'smooth'})}
+$('csv').onclick=()=>{
+ const fields=['id',...(view===fitTab?['audience','tagWhy']:[]),...columns[view],...(view==='Engagement'?['cohort']:[])],quote=s=>'"'+String(s??'').replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'
+ let blob=new Blob(['\ufeff'+[fields.map(k=>labels[k]||k),...rows.map(g=>fields.map(k=>typeof g[k]==='number'?g[k]:quote(g[k])))].map(r=>r.join(',')).join('\r\n')],{type:'text/csv'})
+ let el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download='Game-Hunter-'+view+'.csv';el.click();setTimeout(()=>URL.revokeObjectURL(el.href),1000)
+}
+$('fitpanel').onclick=e=>{if(!e.target.dataset.line)return;const id=+e.target.dataset.line;if(hiddenLines.has(id))hiddenLines.delete(id);else hiddenLines.add(id);fitPanel()}
+let timer
+async function load(refresh=false){
+ clearTimeout(timer)
+ try{let r=await fetch('/api/portfolio'+(refresh?'/refresh':''),{method:refresh?'POST':'GET',cache:'no-store'});if(!r.ok)throw Error();data=await r.json();render();sessionChoices()}
+ catch{$('status').textContent='Disconnected · retrying automatically'}
+ timer=setTimeout(()=>load(),data?.busy||data?.cloudBusy?3500:30000)
+}
+$('refresh').onclick=()=>load(true)
+</script><script src="/audience.js?v=browser3"></script><script src="/browser.js?v=browser3"></script><script>
+if(new URLSearchParams(location.search).get('source')==='browser')$('curveSource').value='browser'
+if(location.hash==='#engagement'){view='Engagement';sort='period'}
+if(location.hash==='#fit'){view=fitTab;sort='s10';$('q').value=new URLSearchParams(location.search).get('search')||''}
+load()
+</script></body></html>

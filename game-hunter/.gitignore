@@ -1,0 +1,8 @@
+data/
+logs/
+!tests/home/data/
+__pycache__/
+.venv/
+profile.json
+!tests/home/profile.json
+*.db*

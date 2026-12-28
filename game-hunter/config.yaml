@@ -1,0 +1,85 @@
+# Simulation Radar configuration
+database: data/radar.db
+dashboard_port: 8765
+lock_port: 8766            # localhost port used as single-instance lock
+
+http:
+  concurrency: 3
+  timeout_s: 20
+  max_retries: 5
+  min_interval_s: 0.6      # politeness delay between requests per worker
+
+discovery:
+  interval_min: 20         # full discovery cycle period
+  keywords_per_cycle: 40   # rotate through keyword list
+  search_pages: 2          # omni-search pages per keyword (40 results/page)
+  explore_pages: 4         # explore-api sort pages (trending / up-and-coming etc.)
+  seed_games: []           # universe IDs or roblox.com/games URLs
+  seed_depth: 1
+  watched_groups: []       # group IDs
+  watched_users: []        # user IDs
+
+tracking:
+  fast_min: 5              # high priority / growing
+  normal_min: 15           # relevant active
+  slow_min: 60             # low traffic relevant
+  irrelevant_min: 1440     # irrelevant games: once per day
+  retention_days: 120
+
+classification:
+  relevant_threshold: 45
+  use_embeddings: true     # uses sentence-transformers all-MiniLM-L6-v2 if installed
+
+alerts:
+  discord_webhook: ""      # optional; put yours in the copy under Deeproject\'s data folder, never here
+  cooldown_hours: 12
+  min_relevance: 50
+  thresholds: {early: 25, emerging: 100, breakout: 300, high_priority: 500, established: 1000}
+
+opportunity_weights: {relevance: 0.35, growth: 0.25, acceleration: 0.1, traffic: 0.15, freshness: 0.1, engagement: 0.05}
+
+# Search keywords (rotated). Combined at runtime with modifiers below.
+keywords:
+  materials: [water, ocean, wave, flood, fluid, liquid, river, tsunami, snow, sand, mud, slime, concrete, lava, fire, ice, smoke, gas, oil, paint, cloth, rope, hair, fur, glass, metal, wood, dirt, soil, rain, foam, jelly, plasma, magnet, electricity, light, sound, dust]
+  phenomena: [physics, buoyancy, gravity, orbit, planet, space, black hole, tornado, hurricane, earthquake, volcano, weather, storm, erosion, melting, freezing, explosion, destruction, deformation, soft body, ragdoll, collapse, fracture, wind, aerodynamics, thermodynamics, chemistry, evolution, ecosystem, cell, growth, wildfire, avalanche, meteor, nuclear, pressure]
+  activities: [cleaning, washing, cutting, sawing, painting, digging, mining, welding, drilling, building, sculpting, crushing, shredding, cooking, farming, sinking ship, crash test, demolition, engineering, flying, sailing, driving, launching, testing, pouring, power washing, carving, melting metal]
+  tech: [realistic, simulation, simulator realistic, sandbox, experiment, dynamic, interactive, procedural, voxel, physics sandbox, physics toy, build and test, ragdoll physics, realistic water, realistic physics, fluid simulation, cloth physics, hair physics, rope physics, soft body physics, destruction physics, car crash physics, boat physics, plane physics, rocket physics, space engineering, orbital mechanics, wave simulation, flood simulation, tornado simulator, natural disaster, disaster survival realistic, particle simulation, falling sand, cellular automata, gravity simulator, planet simulator, ecosystem simulator, evolution simulator, machine builder, engine builder, contraption, physics puzzle, realistic cleaning, power wash, satisfying, asmr physics, realistic snow, realistic sand, realistic mud, ship sinking, train physics, bridge builder, tank physics, helicopter physics, drone, hydraulics, robot builder, crane, excavator, chemistry lab, science lab, lava flood, realistic fire, fire spread, smoke simulation, wind tunnel, submarine, deep sea, ocean waves, hair salon realistic, cloth simulation, slime simulator, plant growth, tree growth, weather simulator, glacier, atom, molecule, laser, magnet physics, pendulum, domino, marble run, chain reaction, wrecking ball, demolition derby, mesh deformation, deformable terrain, terrain destruction, editable mesh, realistic boat, sailing simulator, airplane simulator realistic, car physics, suspension, tire physics, rally, offroad, mud truck, snow plow, sand castle, concrete mixer, cement, welding simulator, woodworking, blacksmith, forge, pottery, glass blowing]
+  modifiers: ["", realistic, physics, simulation, sandbox]
+
+# Penalised terms (conventional simulators)
+negative_terms: [clicker, pet simulator, pets, rebirth, rebirths, tycoon, obby, eggs, hatch, idle, afk, tap simulator, legends, anime, rng, aura, roleplay, rp, brookhaven, adopt, outfit, dress up, tower defense, simulator 99, codes, upd, x2, 2x]
+
+# ---------------- Steam (separate leaderboard, same criteria) ----------------
+steam:
+  enabled: true
+  database: data/steam.db
+  store_http:              # ALL store.steampowered.com endpoints share one per-IP limit (~200 req / 5 min).
+    concurrency: 1         # Exceeding it gets the IP blocked with HTTP 403 for several minutes.
+    timeout_s: 25
+    max_retries: 4
+    min_interval_s: 1.6
+    throttle_statuses: [429, 403]
+    throttle_backoff_s: 120  # lane-wide pause on throttle, doubling while it persists (max 15 min)
+  api_http:                # api.steampowered.com (player counts) is more generous
+    concurrency: 4
+    timeout_s: 20
+    max_retries: 4
+    min_interval_s: 0.15
+  discovery:
+    interval_min: 60
+    tag_pages: 1           # 50 results/page, per tag and per sort (popular-new, popular-upcoming, newest)
+    keywords_per_cycle: 12 # rotates the shared keyword list above
+    morelike_depth: 1      # "More like this" recursion from seeds / favourites / manually-relevant games
+    morelike_per_cycle: 15
+    seed_games: []         # Steam app IDs or store.steampowered.com/app/... URLs
+    watched_developers: [] # developer names, as shown on the store
+    tags: [Physics, Sandbox, Destruction, Simulation, Building, Automation, Voxel, Procedural Generation, Experimental,
+           Space Sim, Flight, Naval, Driving, Realistic, Cleaning, Science, Immersive Sim, Underwater, Nature, Crafting,
+           Mining, Sailing, Trains, Job Simulator, Colony Sim, Cooking, Survival]
+  tracking:                # Steam CCU is one request per game, so poll less often than Roblox
+    fast_min: 15
+    normal_min: 60
+    slow_min: 240
+    irrelevant_min: 10080  # irrelevant games: metadata refresh weekly, no CCU history
+    metadata_refresh_days: 7
+  extra_negative_terms: [visual novel, dating sim, idler, hentai, nsfw, sexual content, nudity, card game, jrpg, otome, mahjong, match 3, hidden object]

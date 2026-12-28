@@ -46,7 +46,7 @@ function claudeProjectsRoot(): string {
  * exact-name lookup would quietly find nothing and lose that project's history,
  * so existing folders are matched case-insensitively.
  */
-function findTranscriptFolder(encoded: string): string | null {
+export function findTranscriptFolder(encoded: string): string | null {
   const root = claudeProjectsRoot()
   if (!existsSync(root)) return null
 

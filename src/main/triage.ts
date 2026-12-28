@@ -6,6 +6,7 @@ import type { Project, TriageRun } from '@shared/types'
 import { loadState, saveState } from './store'
 import { listPosts } from './discord'
 import { mcpReady, writeConfig } from './mcp'
+import { withStudioPolicy } from './studioPolicy'
 
 /**
  * Works new bug reports into tasks while you are doing something else.
@@ -179,7 +180,7 @@ class TriageWatcher extends EventEmitter {
     // cmd.exe, like every other terminal here: the CLI is a .cmd shim that
     // node cannot spawn directly. The prompt goes on stdin rather than the
     // command line, which has both a length limit and its own quoting rules.
-    const command = `${project.triage.command} --mcp-config "${config}"`
+    const command = `${withStudioPolicy(project.triage.command)} --mcp-config "${config}"`
     const child = spawn('cmd.exe', ['/d', '/s', '/c', command], {
       cwd: project.path,
       windowsVerbatimArguments: true,

@@ -18,6 +18,7 @@ export const SHORTCUTS = {
   addProject: { key: 'n', ctrl: true, shift: true },
   settings: { key: ',', ctrl: true },
   copy: { key: 'c', ctrl: true, shift: true },
+  dictate: { key: 'm', ctrl: true, shift: true },
   paste: { key: 'v', ctrl: true, shift: true },
   nextTab: { key: 'Tab', ctrl: true },
   prevTab: { key: 'Tab', ctrl: true, shift: true }

@@ -3,8 +3,10 @@ import { EventEmitter } from 'node:events'
 import type { IPty } from '@lydell/node-pty'
 import * as nodePty from '@lydell/node-pty'
 import type { PtyAttachResult, PtyStartOptions, PtyStatus, PtyStatusEvent } from '@shared/types'
-import { buildArgs, resolveShell } from './shells'
+import { buildArgs, resolveShell, shellEnv } from './shells'
 import { augmentClaudeCommand } from './mcp'
+import { withClaudeTheme } from './claudeTheme'
+import { policyPlugin, withStudioPolicy } from './studioPolicy'
 
 /** Cap on replayed scrollback held in the main process, in characters. */
 const MAX_BUFFER = 512 * 1024
@@ -121,8 +123,15 @@ class PtyManager extends EventEmitter {
     const cwd =
       opts.cwd && existsSync(opts.cwd) ? opts.cwd : process.env.USERPROFILE || process.cwd()
     // A Claude session gets this project's Notion task tools bolted on.
-    const command = augmentClaudeCommand(opts.command, opts.projectId)
-    const args = buildArgs(shell, command)
+    const themed = withClaudeTheme(
+      augmentClaudeCommand(opts.command, opts.projectId),
+      opts.terminalId
+    )
+    // The studio policy goes on the command here, and on `claude` typed later at
+    // the prompt this shell drops back to.
+    const plugin = policyPlugin()
+    const command = themed && withStudioPolicy(themed, plugin)
+    const args = buildArgs(shell, command, plugin)
 
     try {
       const p = nodePty.spawn(shell.exe, args, {
@@ -130,7 +139,7 @@ class PtyManager extends EventEmitter {
         cols: Math.max(2, opts.cols || 80),
         rows: Math.max(1, opts.rows || 24),
         cwd,
-        env: this.childEnv(),
+        env: { ...this.childEnv(), ...shellEnv(shell, plugin) },
         useConpty: true
       })
 

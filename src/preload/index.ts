@@ -2,6 +2,12 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type {
   AppState,
   ArmaStatus,
+  HunterState,
+  PortfolioGame,
+  ProjectAnalytics,
+  TeamChatEntry,
+  TeamState,
+  VoiceState,
   BundleSummary,
   DiscordBoard,
   DiscordDetail,
@@ -272,6 +278,11 @@ const api = {
     status: (): Promise<ArmaStatus> => ipcRenderer.invoke('arma:status')
   },
   /** The daily read of what game developers are talking about. */
+  /** Standing instructions every Claude session started here works under. */
+  policy: {
+    get: (): Promise<string> => ipcRenderer.invoke('policy:get'),
+    set: (text: string): Promise<void> => ipcRenderer.invoke('policy:set', text)
+  },
   radar: {
     list: (): Promise<RadarDigest[]> => ipcRenderer.invoke('radar:list'),
     current: (): Promise<RadarRun | null> => ipcRenderer.invoke('radar:current'),
@@ -338,6 +349,44 @@ const api = {
     /** Turns an absolute file path into a URL the renderer is allowed to load. */
     mediaUrl: (path: string): string =>
       `deepmedia://media/?p=${encodeURIComponent(path)}`
+  },
+  /** Teammates: presence, Rojo and shared chats. */
+  team: {
+    state: (): Promise<TeamState> => ipcRenderer.invoke('team:state'),
+    create: (url: string, key: string): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('team:create', url, key),
+    join: (invite: string): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('team:join', invite),
+    leave: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('team:leave'),
+    invite: (): Promise<string | null> => ipcRenderer.invoke('team:invite'),
+    stopRojo: (memberId: string, keys: string[]): Promise<{ ok: boolean; error?: string }> =>
+      ipcRenderer.invoke('team:stopRojo', memberId, keys),
+    readChat: (id: string): Promise<{ ok: boolean; entries: TeamChatEntry[]; error?: string }> =>
+      ipcRenderer.invoke('team:readChat', id),
+    continueChat: (id: string, projectId: string): Promise<{ ok: boolean; sessionId?: string; error?: string }> =>
+      ipcRenderer.invoke('team:continueChat', id, projectId),
+    onUpdate: (cb: (state: TeamState) => void): (() => void) => on('team:update', cb)
+  },
+  analytics: {
+    get: (projectId: string, fresh = false): Promise<ProjectAnalytics | null> =>
+      ipcRenderer.invoke('analytics:get', projectId, fresh),
+    games: (): Promise<PortfolioGame[]> => ipcRenderer.invoke('analytics:games')
+  },
+  hunter: {
+    state: (): Promise<HunterState> => ipcRenderer.invoke('hunter:state'),
+    start: (): Promise<HunterState> => ipcRenderer.invoke('hunter:start'),
+    stop: (): Promise<HunterState> => ipcRenderer.invoke('hunter:stop'),
+    importExisting: (): Promise<{ ok: boolean; error?: string }> => ipcRenderer.invoke('hunter:import'),
+    onState: (cb: (state: HunterState) => void): (() => void) => on('hunter:state', cb)
+  },
+  voice: {
+    state: (): Promise<VoiceState> => ipcRenderer.invoke('voice:state'),
+    download: (): Promise<VoiceState> => ipcRenderer.invoke('voice:download'),
+    cancelDownload: (): void => ipcRenderer.send('voice:cancel'),
+    /** Load the model while the user is still talking. */
+    warm: (): void => ipcRenderer.send('voice:warm'),
+    transcribe: (samples: Float32Array): Promise<{ ok: boolean; text: string; error?: string }> =>
+      ipcRenderer.invoke('voice:transcribe', samples),
+    onState: (cb: (state: VoiceState) => void): (() => void) => on('voice:state', cb)
   },
   win: {
     isMaximized: (): Promise<boolean> => ipcRenderer.invoke('win:isMaximized'),

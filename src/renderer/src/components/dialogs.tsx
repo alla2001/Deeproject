@@ -4,6 +4,7 @@ import { DEFAULT_RADAR_BRIEF, DEFAULT_TRIAGE_PROMPT } from '@shared/defaults'
 import { useStore } from '../state'
 import { BackgroundPicker, ColorPicker, EmojiPicker, Field, Modal } from './ui'
 import { TerminalThemeChoice, ThemeSettings } from './ThemePicker'
+import { ProjectTeamSettings, TeamSettings, VoiceSettings } from './TeamVoiceSettings'
 import {
   openDiscordPanel,
   openNotionPanel,
@@ -13,9 +14,15 @@ import {
   stopRojo
 } from '../lib/actions'
 
-type ProjectTab = 'look' | 'rojo' | 'roblox' | 'notion' | 'discord' | 'triage'
+type ProjectTab = 'look' | 'rojo' | 'roblox' | 'notion' | 'discord' | 'triage' | 'team'
 
-export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element | null {
+export function ProjectDialog({
+  projectId,
+  initialTab = 'look'
+}: {
+  projectId: string
+  initialTab?: ProjectTab
+}): JSX.Element | null {
   const project = useStore((s) => s.projects.find((p) => p.id === projectId))
   const allTerminals = useStore((s) => s.terminals)
   const terminals = useMemo(
@@ -25,7 +32,7 @@ export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element
   const update = useStore((s) => s.updateProject)
   const updateTerminal = useStore((s) => s.updateTerminal)
   const close = useStore((s) => s.setModal)
-  const [tab, setTab] = useState<ProjectTab>('look')
+  const [tab, setTab] = useState<ProjectTab>(initialTab)
 
   if (!project) return null
 
@@ -49,7 +56,8 @@ export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element
     { id: 'roblox', label: 'Roblox' },
     { id: 'notion', label: 'Tasks' },
     { id: 'discord', label: 'Reports' },
-    { id: 'triage', label: 'Triage' }
+    { id: 'triage', label: 'Triage' },
+    { id: 'team', label: 'Team' }
   ]
 
   return (
@@ -114,6 +122,7 @@ export function ProjectDialog({ projectId }: { projectId: string }): JSX.Element
       {tab === 'notion' && <NotionSettings projectId={projectId} />}
       {tab === 'discord' && <DiscordSettings projectId={projectId} />}
       {tab === 'triage' && <TriageSettings projectId={projectId} />}
+      {tab === 'team' && <ProjectTeamSettings projectId={projectId} />}
     </Modal>
   )
 }
@@ -883,7 +892,7 @@ export function TerminalDialog({ terminalId }: { terminalId: string }): JSX.Elem
   )
 }
 
-type SettingsPage = 'terminal' | 'themes' | 'editor' | 'sessions' | 'roblox' | 'arma' | 'integrations' | 'agent' | 'radar'
+type SettingsPage = 'terminal' | 'themes' | 'editor' | 'sessions' | 'roblox' | 'arma' | 'integrations' | 'agent' | 'radar' | 'team' | 'voice'
 
 const SETTINGS_PAGES: { id: SettingsPage; label: string; icon: string }[] = [
   { id: 'terminal', label: 'Terminal', icon: '⌨' },
@@ -894,18 +903,20 @@ const SETTINGS_PAGES: { id: SettingsPage; label: string; icon: string }[] = [
   { id: 'arma', label: 'Arma Reforger', icon: '🪖' },
   { id: 'integrations', label: 'Integrations', icon: '🔗' },
   { id: 'agent', label: 'Agent tools', icon: '🤖' },
-  { id: 'radar', label: 'Radar', icon: '📡' }
+  { id: 'radar', label: 'Radar', icon: '📡' },
+  { id: 'team', label: 'Team', icon: '👥' },
+  { id: 'voice', label: 'Dictation', icon: '🎙' }
 ]
 
 /** The page the dialog reopens on, so a second visit lands where the first left off. */
 let lastSettingsPage: SettingsPage = 'terminal'
 
-export function SettingsDialog(): JSX.Element {
+export function SettingsDialog({ initialPage }: { initialPage?: SettingsPage }): JSX.Element {
   const settings = useStore((s) => s.settings)
   const shells = useStore((s) => s.shells)
   const update = useStore((s) => s.updateSettings)
   const close = useStore((s) => s.setModal)
-  const [page, setPageState] = useState<SettingsPage>(lastSettingsPage)
+  const [page, setPageState] = useState<SettingsPage>(initialPage ?? lastSettingsPage)
   const setPage = (next: SettingsPage): void => {
     lastSettingsPage = next
     setPageState(next)
@@ -1221,6 +1232,8 @@ export function SettingsDialog(): JSX.Element {
             </>
           )}
           {page === 'arma' && <ArmaSettings />}
+          {page === 'team' && <TeamSettings />}
+          {page === 'voice' && <VoiceSettings />}
           {page === 'integrations' && (
             <>
             <h3 className="section">Notion</h3>
@@ -1238,6 +1251,8 @@ export function SettingsDialog(): JSX.Element {
           )}
           {page === 'agent' && (
             <>
+            <StudioPolicySettings />
+            <hr className="rule" />
             <AgentToolSettings />
             </>
           )}
@@ -1612,6 +1627,63 @@ function ReplicateSettings(): JSX.Element {
  * a browser in a panel is bounded and watchable, the desktop is neither. The
  * copy says what each one can actually do rather than what it is called.
  */
+/** The studio policy: saved to its own file, since it is the studio's text and not a preference. */
+function StudioPolicySettings(): JSX.Element {
+  const [saved, setSaved] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    window.api.policy.get().then(
+      (text) => {
+        setSaved(text)
+        setDraft(text)
+      },
+      (err) => setError(String(err))
+    )
+  }, [])
+
+  async function save(): Promise<void> {
+    try {
+      await window.api.policy.set(draft)
+      setSaved(draft)
+      setError(null)
+    } catch (err) {
+      setError(String(err))
+    }
+  }
+
+  return (
+    <>
+      <h3 className="section">Studio policy</h3>
+      <p className="muted">
+        Every Claude session started from Deeproject works under this: new, resumed, after a
+        compaction, its subagents, the triage watcher and the radar. A session that is already open
+        picks up a change the next time it is resumed. Leave it empty for none.
+      </p>
+      <textarea
+        className="triage-prompt"
+        aria-label="Studio policy"
+        rows={14}
+        spellCheck={false}
+        disabled={saved === null}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      <div className="row">
+        <button
+          className="btn btn--primary"
+          disabled={saved === null || draft === saved}
+          onClick={() => void save()}
+        >
+          Save policy
+        </button>
+      </div>
+      {error && <p className="warn-note">{error}</p>}
+    </>
+  )
+}
+
 function AgentToolSettings(): JSX.Element {
   const settings = useStore((s) => s.settings)
   const update = useStore((s) => s.updateSettings)

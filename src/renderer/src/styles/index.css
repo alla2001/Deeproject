@@ -3794,3 +3794,253 @@ kbd {
   height: 6px;
   border-radius: 2px;
 }
+
+/* ---- team, game stats, dictation ---------------------------------------- */
+.game-strip,
+.team-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 27px;
+  padding: 2px 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.game-strip,
+.team-strip {
+  z-index: 3;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--bg-1) 82%, transparent);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.game-strip {
+  font-variant-numeric: tabular-nums;
+}
+
+.game-strip--quiet {
+  color: var(--text-faint);
+}
+
+.game-strip input {
+  width: 230px;
+}
+
+.game-strip input,
+.game-strip select {
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.game-stat b,
+.team-strip-who b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.game-stat i {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.game-stat .up {
+  color: var(--ok);
+}
+
+.game-stat .down {
+  color: var(--bad);
+}
+
+.stats-spark {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.game-note {
+  color: var(--text-faint);
+  cursor: help;
+}
+
+.game-error {
+  color: var(--bad);
+}
+
+.team-strip-who {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.team-strip-prompt {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-faint);
+}
+
+.team-strip-prompt i {
+  font-style: normal;
+}
+
+.rojo-hold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.rojo-hold-state--on,
+.team-working {
+  color: var(--warn);
+}
+
+.team-chip {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 10px;
+  color: var(--text-dim);
+  background: var(--bg-3);
+}
+
+.team-chip--rojo {
+  color: var(--warn);
+}
+
+.team-heading {
+  margin: 18px 0 8px;
+  font-size: 13px;
+}
+
+.team-heading-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.team-status--online {
+  color: var(--ok);
+}
+
+.team-status--connecting,
+.team-status--offline {
+  color: var(--warn);
+}
+
+.team-member {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.team-member-name,
+.team-project-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-project {
+  margin: 6px 0 0 16px;
+}
+
+.team-prompt {
+  margin: 4px 0 0;
+  max-height: 6em;
+  overflow: auto;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.team-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  border-radius: 6px;
+}
+
+.team-chat:hover,
+.team-shared:hover {
+  background: var(--bg-2);
+}
+
+.team-chat-prompt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+}
+
+.team-shared {
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+.team-create {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.team-create input {
+  width: min(100%, 380px);
+}
+
+.team-log {
+  user-select: text;
+}
+
+.team-entry {
+  max-width: 80ch;
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.team-entry--user {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-2);
+}
+
+.team-entry-who {
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.team-entry--tool {
+  margin-bottom: 4px;
+  font: 11px/1.5 Consolas, monospace;
+  color: var(--text-faint);
+}
+
+.tool--here {
+  color: var(--text);
+  background: var(--bg-3);
+}
+
+.hunter .watch-stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.mic--recording {
+  background: color-mix(in srgb, var(--bad) calc(25% + var(--level) * 60%), transparent);
+  border-color: var(--bad);
+}
+
+.mic--error {
+  border-color: var(--warn);
+}

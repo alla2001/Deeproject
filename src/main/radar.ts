@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import type { AppSettings, RadarDigest, RadarRun, RedditCandidate } from '@shared/types'
 import { loadState } from './store'
+import { withStudioPolicy } from './studioPolicy'
 import { fetchMany, hasRedditCredentials } from './reddit'
 import { shortlist } from './radarScore'
 
@@ -322,7 +323,7 @@ class Radar extends EventEmitter {
       // Its own folder rather than a project's: this run reads Reddit, not code,
       // and has no business being anywhere near a repository.
       const cwd = radarDir()
-      const child = spawn('cmd.exe', ['/d', '/s', '/c', settings.radarCommand], {
+      const child = spawn('cmd.exe', ['/d', '/s', '/c', withStudioPolicy(settings.radarCommand)], {
         cwd,
         windowsVerbatimArguments: true,
         env: childEnv(),

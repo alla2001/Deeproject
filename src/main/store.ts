@@ -19,6 +19,7 @@ import {
   DEFAULT_ROBLOX,
   DEFAULT_ROJO,
   DEFAULT_SETTINGS,
+  DEFAULT_TEAM,
   DEFAULT_WINDOW,
   SCHEMA_VERSION
 } from '@shared/defaults'
@@ -191,6 +192,7 @@ function normalizeProject(p: Partial<Project>, index: number): Project {
     roblox: { ...DEFAULT_ROBLOX, ...(p.roblox ?? {}) },
     notion: { ...DEFAULT_NOTION, ...(p.notion ?? {}) },
     discord: { ...DEFAULT_DISCORD, ...(p.discord ?? {}) },
+    team: { ...DEFAULT_TEAM, ...(p.team ?? {}) },
     triage: {
       ...DEFAULT_TRIAGE,
       ...(p.triage ?? {}),

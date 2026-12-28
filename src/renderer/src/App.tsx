@@ -23,6 +23,8 @@ import {
 } from './lib/actions'
 import { dirtyFiles } from './lib/editors'
 import { applyAppTheme } from './lib/theme'
+import { watchTeam } from './lib/team'
+import { cancelDictation, toggleDictation, useVoice, watchVoice } from './lib/voice'
 
 /** True when the event landed in a text field, where plain chords should type. */
 function isTyping(target: EventTarget | null): boolean {
@@ -67,7 +69,11 @@ export default function App(): JSX.Element {
     const offReveal = window.api.attention.onReveal((terminalId) => revealTerminal(terminalId))
     // The radar reads overnight; its notification is what opens the panel.
     const offRadar = window.api.radar.onReveal(() => openRadarPanel())
+    const offTeam = watchTeam()
+    const offVoice = watchVoice()
     return () => {
+      offTeam()
+      offVoice()
       offData()
       offStatus()
       offStats()
@@ -234,8 +240,19 @@ export default function App(): JSX.Element {
         if (preset) launchPreset(projectId, preset)
         return
       }
+      if (e.key === 'Escape' && useVoice.getState().phase === 'recording') {
+        e.preventDefault()
+        e.stopPropagation()
+        cancelDictation()
+        return
+      }
       if (!activeId) return
 
+      if (matches(e, SHORTCUTS.dictate)) {
+        e.preventDefault()
+        if (store.statuses[activeId] === 'running') toggleDictation(activeId)
+        return
+      }
       if (matches(e, SHORTCUTS.closeTerminal)) {
         e.preventDefault()
         void closeTerminal(activeId)
@@ -270,9 +287,9 @@ export default function App(): JSX.Element {
         </main>
       </div>
 
-      {modal?.kind === 'project' && <ProjectDialog projectId={modal.projectId} />}
+      {modal?.kind === 'project' && <ProjectDialog projectId={modal.projectId} initialTab={modal.tab} />}
       {modal?.kind === 'terminal' && <TerminalDialog terminalId={modal.terminalId} />}
-      {modal?.kind === 'settings' && <SettingsDialog />}
+      {modal?.kind === 'settings' && <SettingsDialog initialPage={modal.page} />}
       {modal?.kind === 'presets' && <PresetsDialog />}
       {modal?.kind === 'embed' && <EmbedPicker />}
       {modal?.kind === 'transfer' && <TransferDialog />}

@@ -24,9 +24,14 @@ import type {
   RadarDigest
 } from '@shared/types'
 import { attentionWatcher } from './attention'
+import { portfolioGames, projectAnalytics } from './analytics'
+import { hunter } from './hunter'
+import { teamService } from './team/service'
+import { voice } from './voice/service'
 import { updateTray } from './tray'
 import { triageWatcher } from './triage'
 import { radar } from './radar'
+import { readPolicy, savePolicy } from './studioPolicy'
 import { armDesktop, desktopArmed, desktopUnavailableReason } from './desktop'
 import { armaStatus, resetArmaDetection } from './arma'
 import {
@@ -255,6 +260,7 @@ export function registerIpc(): void {
   ipcMain.handle('state:load', () => loadState())
   ipcMain.handle('state:save', (_e, state: AppState, immediate = false) => {
     saveState(state, immediate)
+    teamService.stateChanged()
     return true
   })
 
@@ -449,6 +455,9 @@ export function registerIpc(): void {
     broadcast('radar:digest', digest)
     announceRadar(digest)
   })
+
+  ipcMain.handle('policy:get', () => readPolicy())
+  ipcMain.handle('policy:set', (_e, text: string) => savePolicy(String(text)))
 
   ipcMain.handle('radar:list', () => radar.list())
   ipcMain.handle('radar:current', () => radar.current())
@@ -739,6 +748,47 @@ export function registerIpc(): void {
   })
 
   ipcMain.handle('embed:launch', (_e, exePath: string) => embedManager.launch(exePath))
+
+  // ---- team ----------------------------------------------------------------
+  teamService.on('update', (state) => broadcast('team:update', state))
+  teamService.on('rojo-stopped', (e: { by: string; project: string }) => {
+    broadcast('team:rojo-stopped', e)
+    if (!Notification.isSupported()) return
+    new Notification({
+      title: `${e.by} disconnected your Rojo`,
+      body: `The server for ${e.project} was stopped so they can sync. Start it again when they are done.`
+    }).show()
+  })
+  ipcMain.handle('team:state', () => teamService.state())
+  ipcMain.handle('team:create', (_e, url: string, key: string) => teamService.create(url, key))
+  ipcMain.handle('team:join', (_e, invite: string) => teamService.join(invite))
+  ipcMain.handle('team:leave', () => teamService.leave())
+  ipcMain.handle('team:invite', () => teamService.invite())
+  ipcMain.handle('team:stopRojo', (_e, member: string, keys: string[]) => teamService.stopRojo(member, keys))
+  ipcMain.handle('team:readChat', (_e, id: string) => teamService.readChat(id))
+  ipcMain.handle('team:continueChat', (_e, id: string, projectId: string) => teamService.continueChat(id, projectId))
+
+  // ---- analytics -------------------------------------------------------------
+  ipcMain.handle('analytics:get', (_e, projectId: string, fresh?: boolean) => {
+    const project = loadState().projects.find((p) => p.id === projectId)
+    return project ? projectAnalytics(project, fresh) : null
+  })
+  ipcMain.handle('analytics:games', () => portfolioGames())
+
+  // ---- game hunter -----------------------------------------------------------
+  hunter.on('state', (state) => broadcast('hunter:state', state))
+  ipcMain.handle('hunter:state', () => hunter.look())
+  ipcMain.handle('hunter:start', () => hunter.start())
+  ipcMain.handle('hunter:stop', () => hunter.stop())
+  ipcMain.handle('hunter:import', () => hunter.import())
+
+  // ---- dictation ---------------------------------------------------------------
+  voice.on('state', (state) => broadcast('voice:state', state))
+  ipcMain.handle('voice:state', () => voice.state())
+  ipcMain.handle('voice:download', () => voice.fetchModel())
+  ipcMain.on('voice:cancel', () => voice.cancelDownload())
+  ipcMain.on('voice:warm', () => voice.warm())
+  ipcMain.handle('voice:transcribe', (_e, samples: Float32Array) => voice.transcribe(samples))
 
   // ---- window controls -----------------------------------------------------
   ipcMain.handle('win:isMaximized', (e) => BrowserWindow.fromWebContents(e.sender)?.isMaximized() ?? false)

@@ -485,6 +485,75 @@ Reddit no longer serves its JSON to anonymous clients — every endpoint answers
 403, and the RSS feeds that still work carry no scores — so this needs a free
 Reddit script app of your own. The panel walks you through it the first time.
 
+**Team.** Work on the same projects with someone else. The Team tab in the
+sidebar joins you to a team with an invite code; after that, right-click a
+project and choose *Share with team…*. For shared projects each of you sees, on
+the sidebar row and above the terminal:
+
+- who has it open, whether a prompt is running, and the last prompt they sent;
+- whether their Rojo is running and whether Studio is attached to it. Studio
+  lets one person sync a place at a time, so **Disconnect** stops their server
+  from your PC. They get a notification, and can turn this off under
+  Settings → Team. A server started by typing `rojo serve` counts too. Their
+  Deeproject has to be running for this to work;
+- their Claude chats. Open one in the Team tab to read it, even while its owner
+  is offline, or press *Continue in Claude* to resume a copy with everything said
+  so far.
+
+Copies are matched by git remote, then Roblox universe, then folder name; a team
+key in the project's Team tab settles anything else. Nothing is sent for a project
+that is not shared. A shared one sends its chats from the last 30 days (at most
+20) in full, with recognisable API keys blanked out.
+
+A team needs a *relay*, the small server in `relay/`:
+
+```
+cd relay
+echo RELAY_CREATE_KEY=<a long random string> > .env
+docker compose up -d --build     # listens on 127.0.0.1:8790
+```
+
+Put it behind HTTPS with whatever the server already uses (for Caddy:
+`relay.example.com { reverse_proxy 127.0.0.1:8790 }`). The access key is only
+needed to create a team. Everything is encrypted with a key that exists only in
+the invite code, so the relay cannot read any of it, and anyone holding the code
+can read all of it: send it privately. There is no way to remove one member; make
+a new team instead.
+
+**Dictation.** Press 🎙 above a terminal or `Ctrl+Shift+M`, talk, press it again,
+and the words are typed at the prompt for you to check. `Esc` discards the
+recording. It runs the same Parakeet model as [Handy](https://handy.computer) on
+this PC: Handy's copy is used if it is installed, otherwise Settings → Dictation
+downloads it (670 MB). No audio leaves the machine.
+
+**Game stats.** Terminals of a project linked to a Roblox game show its players,
+visits and likes. Average session, daily players, day-1 retention and revenue come
+from Roblox's analytics API and need an Open Cloud key with the
+`universe.analytics:read` scope (Settings → Roblox). Without one, the last numbers
+Game Hunter recorded are shown with their date.
+
+**Game Hunter.** The Hunter tab runs the program in `game-hunter/`, which finds
+growing Roblox and Steam games and tracks your own. It needs Python 3.10 or newer
+and sets up an environment of its own the first time. If you already use the
+standalone version, close it and the tab offers to copy its history over; while
+that one is running, the tab shows it instead. Its settings, databases and
+`profile.json` (whose games count as yours) live in
+`%APPDATA%\deeproject\game-hunter`, never in this repository.
+
+### Studio policy
+
+Settings → Agent tools holds a *studio policy*: standing instructions that every
+Claude session started from Deeproject works under. It reaches new and resumed
+chats, chats that have been compacted, subagents, the triage watcher, the radar,
+and `claude` typed by hand at a Command Prompt, PowerShell or Git Bash tab. WSL
+tabs are not covered. The text is kept in `studio-policy.md` in the app's data
+folder, not in this repository.
+
+It is loaded as a small session plugin (`src/main/studioPolicy.ts`) because
+Claude replays the recorded system prompt when a chat is resumed, so an appended
+prompt would never reach a chat that began without it. `npm run test:policy`
+checks how it is put on each command.
+
 ## Keyboard
 
 | | |
@@ -496,6 +565,7 @@ Reddit script app of your own. The panel walks you through it the first time.
 | `Ctrl+Shift+W` | close active terminal |
 | `Ctrl+Shift+R` | restart active terminal |
 | `Ctrl+Shift+F` | find in terminal |
+| `Ctrl+Shift+M` | start / stop dictation |
 | `Ctrl+Shift+B` | toggle sidebar |
 | `Ctrl+Shift+N` | add project folder |
 | `Ctrl+,` | settings |
@@ -604,6 +674,9 @@ node scripts/embed-smoke.cjs                            # list dockable windows
 node scripts/embed-attach-test.cjs <pid> "<title>"      # dock/capture/detach round trip
 node scripts/embed-escape-test.cjs <pid>                # an app that undocks itself is put back
 node scripts/attention-test.cjs                         # when a terminal counts as wanting you
+npm run test:team                                       # relay, encryption, chat sharing, matching
+node scripts/voice-test.cjs <file.wav> [model folder]    # transcribe a 16 kHz mono recording
+cd game-hunter && GAME_HUNTER_HOME=<copy of tests/home> python -m unittest discover -s tests
 REPLICATE_KEY=... node_modules/electron/dist/electron.exe scripts/replicate-test.cjs
                                                         # really generates an image, checks the file
 node_modules/electron/dist/electron.exe scripts/triage-test.cjs --user-data-dir=<dir>

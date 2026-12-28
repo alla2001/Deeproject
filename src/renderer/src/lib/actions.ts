@@ -1,4 +1,4 @@
-import type { LaunchPreset, TerminalConfig } from '@shared/types'
+import type { LaunchPreset, TeamChat, TerminalConfig } from '@shared/types'
 import { useStore } from '../state'
 import { closePanel, markAutoStart, openAuxPanel, openPanel } from './dock'
 import { beginRun, disposeTerminal, getEntry, writeNotice } from './terminals'
@@ -188,6 +188,29 @@ export function openIdeasPanel(): void {
 /** The daily reading of the game-development subreddits. */
 export function openRadarPanel(): void {
   openAuxPanel('radar', 'radar', '📡 radar', {})
+}
+
+export function openTeamPanel(): void {
+  openAuxPanel('team', 'team', '👥 team', {})
+}
+
+export function openHunterPanel(): void {
+  openAuxPanel('hunter', 'hunter', '🎯 game hunter', {})
+}
+
+/** Resume a copy of a teammate's chat here. Returns what went wrong, if anything. */
+export async function continueTeamChat(chat: TeamChat, projectId: string): Promise<string | null> {
+  const result = await window.api.team.continueChat(chat.id, projectId)
+  if (!result.ok || !result.sessionId) return result.error ?? 'The chat could not be copied here.'
+  const term = useStore.getState().createTerminal({
+    projectId,
+    title: `${chat.title.slice(0, 40)} (from ${chat.memberName})`,
+    command: `claude --resume ${result.sessionId}`
+  })
+  if (!term) return 'That project is not here any more.'
+  markAutoStart(term.id)
+  openPanel(term)
+  return null
 }
 
 /**

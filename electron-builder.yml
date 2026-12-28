@@ -8,6 +8,10 @@ files:
   - package.json
   - '!**/{.vscode,.github,scripts,src}'
   - '!**/*.{map,ts,tsx}'
+  - '!{game-hunter,relay}{,/**}'
+  # Only the Windows x64 build of the speech runtime.
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/{darwin,linux}{,/**}'
+  - '!**/node_modules/onnxruntime-node/bin/napi-v*/win32/arm64{,/**}'
 # The ConPTY binding and its sidecar exe/dll must live on disk, not inside the
 # asar archive, or the terminal host cannot be launched.
 asarUnpack:
@@ -15,6 +19,16 @@ asarUnpack:
   - '**/node_modules/@lydell/node-pty-*/**'
   # koffi loads its own .node binary by path, which has to be a real file.
   - '**/node_modules/koffi/**'
+  - '**/node_modules/onnxruntime-node/**'
+# Python cannot run from inside the archive.
+extraResources:
+  - from: game-hunter
+    to: game-hunter
+    filter:
+      - radar/**
+      - config.yaml
+      - requirements.txt
+      - '!**/__pycache__/**'
 win:
   target:
     - target: nsis

@@ -149,8 +149,8 @@ async function main() {
   state.projects = [project]
   store.saveState(state, true)
 
-  configPath = mcp.writeConfig(project.id, false)
-  const draftPath = mcp.writeConfig(project.id, true)
+  configPath = mcp.writeConfig(project.id)
+  const draftPath = mcp.writeConfig(project.id, { draft: true })
 
   console.log('draft mode withholds the tools that talk to reporters:')
   const full = require(configPath).mcpServers['deeproject-tasks']

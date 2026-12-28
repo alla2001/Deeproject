@@ -22,6 +22,9 @@ import {
   startTerminal,
   toggleRojo
 } from '../lib/actions'
+import { AnalyticsStrip } from './AnalyticsStrip'
+import { MicButton } from './MicButton'
+import { TeamStrip } from './TeamStrip'
 
 export interface TerminalPanelParams extends Record<string, unknown> {
   terminalId: string
@@ -276,6 +279,8 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
 
           <span className="term-toolbar-spacer" />
 
+          <MicButton terminalId={id} disabled={status !== 'running'} />
+
           <button
             className="term-tool"
             onClick={() => void pickAndAttach()}
@@ -290,6 +295,9 @@ export function TerminalPanel(props: IDockviewPanelProps<TerminalPanelParams>): 
           </button>
         </div>
       )}
+
+      {projectId && <TeamStrip projectId={projectId} />}
+      {projectId && <AnalyticsStrip projectId={projectId} />}
 
       <div className="term-host-wrap" ref={hostRef} />
 

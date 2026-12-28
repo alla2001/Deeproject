@@ -10,6 +10,8 @@
     "start": "electron-vite preview",
     "app": "electron-vite build && electron .",
     "build": "electron-vite build",
+    "test:team": "node --test scripts/team-test.cjs",
+    "test:policy": "node --test scripts/policy-test.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
     "dist": "electron-vite build && electron-builder --win --publish never",
     "dist:dir": "electron-vite build && electron-builder --win --dir --publish never"
@@ -25,14 +27,17 @@
     "dockview": "^4.9.0",
     "koffi": "^3.1.4",
     "monaco-editor": "^0.52.2",
+    "onnxruntime-node": "^1.31.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "ws": "^8.23.4",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
+    "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^4.3.4",
     "electron": "^33.3.1",
     "electron-builder": "^25.1.8",

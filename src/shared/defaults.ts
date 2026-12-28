@@ -3,6 +3,7 @@ import type {
   DiscordConfig,
   LaunchPreset,
   NotionConfig,
+  ProjectTeamConfig,
   RobloxConfig,
   RojoConfig,
   TriageConfig,
@@ -115,6 +116,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sidebarWidth: 260,
   appTheme: 'midnight',
   terminalTheme: 'match',
+  claudeUsesTerminalColors: true,
   sidebarVisible: true,
   copyOnSelect: false,
   rightClickPaste: true,
@@ -152,7 +154,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   radarLookbackHours: 36,
   radarCandidates: 110,
   radarCommand: 'claude -p --dangerously-skip-permissions',
-  notionTokenSet: false
+  notionTokenSet: false,
+  teamName: '',
+  teamAllowRojoStop: true,
+  voiceMicId: null,
+  voiceAutoSend: false,
+  gameHunterAutoStart: false
 }
 
 /** Rojo's own default port; each new project is offered the next free one. */
@@ -220,6 +227,11 @@ export const DEFAULT_TRIAGE: TriageConfig = {
   // approval while nobody is watching has done nothing at all.
   command: 'claude -p --dangerously-skip-permissions',
   seen: []
+}
+
+export const DEFAULT_TEAM: ProjectTeamConfig = {
+  shared: false,
+  key: null
 }
 
 export const DEFAULT_WINDOW: WindowBounds = {

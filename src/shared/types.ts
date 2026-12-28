@@ -52,6 +52,8 @@ export interface Project {
   discord: DiscordConfig
   /** Standing agent that works new bug reports into tasks. */
   triage: TriageConfig
+  /** What teammates can see of this project. */
+  team: ProjectTeamConfig
 }
 
 export interface RojoConfig {
@@ -238,6 +240,11 @@ export interface AppSettings {
   appTheme: string
   /** Terminal colour theme id, or 'match' to pair with the app theme. */
   terminalTheme: string
+  /**
+   * Start Claude sessions in Claude Code's ANSI theme, so its output is drawn
+   * with the terminal's palette instead of Claude's own fixed colours.
+   */
+  claudeUsesTerminalColors: boolean
   sidebarVisible: boolean
   copyOnSelect: boolean
   rightClickPaste: boolean
@@ -304,6 +311,16 @@ export interface AppSettings {
   radarCommand: string
   /** Notion integration token, encrypted at rest by the OS keystore. */
   notionTokenSet: boolean
+  /** What teammates see you as. Empty means the Windows user name. */
+  teamName: string
+  /** Let a teammate stop the Rojo server running on this machine. */
+  teamAllowRojoStop: boolean
+  /** Microphone for dictation; null follows Windows. */
+  voiceMicId: string | null
+  /** Press Enter after dictating into a terminal. */
+  voiceAutoSend: boolean
+  /** Start Game Hunter's scanner with the app rather than with its panel. */
+  gameHunterAutoStart: boolean
 }
 
 /**
@@ -748,4 +765,151 @@ export interface PtyAttachResult {
   seq: number
   pid?: number
   exitCode?: number
+}
+
+// ---- team ------------------------------------------------------------------
+
+export interface ProjectTeamConfig {
+  /** Off until turned on here: nothing about a project leaves unasked. */
+  shared: boolean
+  /** Ties two copies together when their git remote or experience cannot. */
+  key: string | null
+}
+
+/** A Rojo server as teammates see it. */
+export interface RojoPresence {
+  port: number
+  /** Roblox Studio is attached to it right now, not merely able to be. */
+  studioConnected: boolean
+  /** Started outside Deeproject, for instance by typing `rojo serve`. */
+  external: boolean
+}
+
+/** One Claude session in a shared project. */
+export interface TeamSession {
+  id: string
+  title: string
+  /** A prompt is being worked on right now. */
+  working: boolean
+  lastPrompt: string | null
+  promptAt: number | null
+}
+
+export interface TeamProject {
+  /** Everything this copy can be recognised by; see `sameProject`. */
+  keys: string[]
+  name: string
+  /** At least one terminal is running in it. */
+  open: boolean
+  sessions: TeamSession[]
+  rojo: RojoPresence | null
+}
+
+export interface TeamMember {
+  id: string
+  name: string
+  online: boolean
+  lastSeen: number
+  allowRojoStop: boolean
+  projects: TeamProject[]
+}
+
+/** A teammate's Claude conversation, described without its contents. */
+export interface TeamChat {
+  id: string
+  memberId: string
+  memberName: string
+  mine: boolean
+  keys: string[]
+  project: string
+  sessionId: string
+  title: string
+  lastPrompt: string | null
+  updatedAt: number
+  bytes: number
+}
+
+export type TeamStatus = 'off' | 'connecting' | 'online' | 'offline'
+
+export interface TeamState {
+  status: TeamStatus
+  error: string | null
+  me: string
+  relay: string | null
+  members: TeamMember[]
+  chats: TeamChat[]
+  /** Your own shared projects, as teammates see them, by project id. */
+  mine: Record<string, TeamProject>
+  /** Keys for every project here, so a teammate's can be matched to yours. */
+  keysByProject: Record<string, string[]>
+}
+
+export interface TeamChatEntry {
+  role: 'user' | 'assistant' | 'tool'
+  text: string
+  at: number | null
+}
+
+// ---- project analytics -----------------------------------------------------
+
+export interface AnalyticsDay {
+  date: string
+  dau?: number
+  /** Average session length, in minutes. */
+  session?: number
+  /** Share of new players back the next day, 0 to 1. */
+  d1?: number
+  revenue?: number
+  visits?: number
+}
+
+export interface ProjectAnalytics {
+  ok: boolean
+  error: string | null
+  name: string | null
+  ccu: number | null
+  /** Against the same time yesterday, when a sample from then exists. */
+  ccuDelta: number | null
+  visits: number | null
+  favorites: number | null
+  /** 0 to 1. */
+  likes: number | null
+  at: number
+  /** [unix seconds, players] */
+  history: [number, number][]
+  daily: AnalyticsDay[]
+  dailySource: 'roblox' | 'game-hunter' | null
+  /** Why the private numbers are missing, when they are. */
+  dailyNote: string | null
+}
+
+export interface PortfolioGame {
+  universeId: string
+  placeId: string
+  name: string
+}
+
+// ---- game hunter -----------------------------------------------------------
+
+export type HunterStatus = 'stopped' | 'installing' | 'starting' | 'running' | 'error'
+
+export interface HunterState {
+  status: HunterStatus
+  message: string | null
+  url: string | null
+  scanning: boolean
+  /** Running on its own, started outside Deeproject. */
+  external: boolean
+  /** An existing copy whose history can be brought in. */
+  importFrom: string | null
+}
+
+// ---- dictation -------------------------------------------------------------
+
+export interface VoiceState {
+  /** Where the model is coming from, or null when it has to be downloaded. */
+  model: 'handy' | 'downloaded' | null
+  /** 0 to 1 while downloading. */
+  downloading: number | null
+  error: string | null
 }

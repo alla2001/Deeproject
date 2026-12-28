@@ -17,8 +17,11 @@ import {
   togglePause,
   toggleRojo,
   openWatchPanel,
-  openRadarPanel
+  openRadarPanel,
+  openHunterPanel,
+  openTeamPanel
 } from '../lib/actions'
+import { colleaguesOn, describeActivity, isPresent, useTeam } from '../lib/team'
 
 /** Short enough to sit in a sidebar row without pushing the title out. */
 const ATTENTION_BADGE: Record<'bell' | 'quiet' | 'exited', string> = {
@@ -243,6 +246,10 @@ function ProjectGroup({
     },
     { label: 'Rojo output', onClick: () => openRojoPanel(project.id) },
     { label: 'Open in Roblox Studio', onClick: () => void openInStudio(project.id) },
+    {
+      label: project.team.shared ? 'Shared with team…' : 'Share with team…',
+      onClick: () => setModal({ kind: 'project', projectId: project.id, tab: 'team' })
+    },
     { separator: true },
     { label: 'Open in file explorer', onClick: () => void window.api.sys.reveal(project.path) },
     {
@@ -303,6 +310,7 @@ function ProjectGroup({
             !
           </span>
         )}
+        <TeamChip projectId={project.id} />
         {/* Only while collapsed — expanded projects show state on the Rojo pill. */}
         {collapsed && rojoRunning && (
           <span
@@ -415,6 +423,29 @@ function ProjectGroup({
         </div>
       )}
     </div>
+  )
+}
+
+/** Who else is in this project, on its row, whether or not it is unfolded. */
+function TeamChip({ projectId }: { projectId: string }): JSX.Element | null {
+  const team = useTeam()
+  const here = useMemo(() => colleaguesOn(team, projectId).filter(isPresent), [team, projectId])
+  if (here.length === 0) return null
+  const rojo = here.some((c) => c.project.rojo?.studioConnected)
+  return (
+    <span
+      className={`team-chip${rojo ? ' team-chip--rojo' : ''}`}
+      title={here
+        .map((c) => `${c.member.name}: ${describeActivity(c.project)}${c.project.rojo?.studioConnected ? ', Rojo connected' : ''}`)
+        .join('\n')}
+      onClick={(e) => {
+        e.stopPropagation()
+        openTeamPanel()
+      }}
+    >
+      {here.length === 1 ? here[0].member.name : `${here.length} here`}
+      {rojo ? ' · Rojo' : ''}
+    </span>
   )
 }
 
@@ -672,6 +703,12 @@ export function Sidebar(): JSX.Element {
           title="What game developers are talking about today"
         >
           📡 Radar
+        </button>
+        <button className="foot-btn" onClick={() => openHunterPanel()} title="Find growing games and track your own">
+          🎯 Hunter
+        </button>
+        <button className="foot-btn" onClick={() => openTeamPanel()} title="Teammates, their Rojo and their chats">
+          👥 Team
         </button>
         <button
           className="foot-btn"

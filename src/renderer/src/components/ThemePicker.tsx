@@ -128,6 +128,22 @@ export function ThemeSettings(): JSX.Element {
         matchLabel={`Match the app (${paired.name})`}
         matchTheme={paired}
       />
+
+      <h3 className="section">Claude</h3>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={settings.claudeUsesTerminalColors}
+          onChange={(e) => update({ claudeUsesTerminalColors: e.target.checked })}
+        />
+        Colour Claude with the terminal palette
+      </label>
+      <p className="muted">
+        Claude Code normally draws with its own fixed colours, so it looks the same in every
+        theme. With this on, sessions start in its ANSI theme and pick up the palette above
+        instead. Applies to sessions started from now on; your own <code>/config</code> theme
+        is left alone.
+      </p>
     </>
   )
 }

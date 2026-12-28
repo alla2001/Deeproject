@@ -141,20 +141,38 @@ const CMD_UTF8 = 'chcp 65001>nul'
  * first space instead — which broke any quoted path containing one. Handing it
  * a raw command line keeps the quotes intact, and cmd's documented `/K` rule
  * strips exactly the outer pair.
+ *
+ * `claudePlugin` is loaded into any `claude` typed at the prompt as well, by
+ * giving the shell its own short definition of that word. Git Bash takes its
+ * definition from the environment instead; see `shellEnv`.
  */
-export function buildArgs(shell: ShellInfo, command: string | null): string[] | string {
+export function buildArgs(
+  shell: ShellInfo,
+  command: string | null,
+  claudePlugin: string | null = null
+): string[] | string {
   const cmd = command?.trim()
+  const cmdSetup = claudePlugin
+    ? `${CMD_UTF8} && doskey claude=claude --plugin-dir "${claudePlugin}" $*`
+    : CMD_UTF8
+  const psSetup = claudePlugin
+    ? `function claude { & (Get-Command claude -CommandType Application,ExternalScript | Select-Object -First 1) --plugin-dir '${claudePlugin.replace(/'/g, "''")}' @args }`
+    : null
 
   if (!cmd) {
     // Even a bare prompt gets UTF-8, so anything launched by hand renders right.
-    return shell.commandMode === 'cmd' ? `/K "${CMD_UTF8}"` : [...shell.plainArgs]
+    if (shell.commandMode === 'cmd') return `/K "${cmdSetup}"`
+    if (shell.commandMode === 'powershell' && psSetup) {
+      return ['-NoLogo', '-NoExit', '-Command', psSetup]
+    }
+    return [...shell.plainArgs]
   }
 
   switch (shell.commandMode) {
     case 'powershell':
-      return ['-NoLogo', '-NoExit', '-Command', cmd]
+      return ['-NoLogo', '-NoExit', '-Command', psSetup ? `${psSetup}; ${cmd}` : cmd]
     case 'cmd':
-      return `/K "${CMD_UTF8} && ${cmd}"`
+      return `/K "${cmdSetup} && ${cmd}"`
     case 'posix':
       // Replace the subshell with an interactive one so the session survives.
       return ['-i', '-l', '-c', `${cmd}; exec "$SHELL" -i`]
@@ -163,4 +181,12 @@ export function buildArgs(shell: ShellInfo, command: string | null): string[] | 
     default:
       return [...shell.plainArgs]
   }
+}
+
+/** What a shell needs in its environment for `claudePlugin` to reach typed commands. */
+export function shellEnv(shell: ShellInfo, claudePlugin: string | null): Record<string, string> {
+  if (!claudePlugin || shell.commandMode !== 'posix') return {}
+  // Bash turns a variable with this name into a function when it starts.
+  const quoted = claudePlugin.replace(/'/g, "'\\''")
+  return { 'BASH_FUNC_claude%%': `() { command claude --plugin-dir '${quoted}' "$@"; }` }
 }

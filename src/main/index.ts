@@ -18,6 +18,9 @@ import { statsMonitor } from './stats'
 import { startMcpServer, stopMcpServer } from './mcp'
 import { triageWatcher } from './triage'
 import { radar } from './radar'
+import { hunter } from './hunter'
+import { teamService } from './team/service'
+import { voice } from './voice/service'
 import { appIcon, createTray, destroyTray } from './tray'
 import { flushAll, initStore, loadState, loadWindow, saveWindow } from './store'
 import { appTheme } from '@shared/themes'
@@ -350,6 +353,8 @@ if (!gotLock) {
     // Standing agents only make sense once their tool server is up.
     triageWatcher.start()
     radar.start()
+    teamService.start()
+    if (loadState().settings.gameHunterAutoStart) void hunter.start()
 
     // The only way out of a captured mouse. It has to be a system-wide hotkey:
     // while a game holds the pointer and the keyboard, nothing we render is
@@ -384,6 +389,9 @@ if (!gotLock) {
     embedManager.detachAll()
     triageWatcher.stop()
     radar.stop()
+    teamService.stop()
+    hunter.stop()
+    voice.dispose()
     ptyManager.disposeAll()
     rojoManager.disposeAll()
     statsMonitor.dispose()

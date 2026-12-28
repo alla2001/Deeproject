@@ -26,14 +26,15 @@ import {
   DEFAULT_ROBLOX,
   DEFAULT_ROJO,
   DEFAULT_SETTINGS,
+  DEFAULT_TEAM,
   PALETTE,
   SCHEMA_VERSION
 } from '@shared/defaults'
 
 export type Modal =
-  | { kind: 'project'; projectId: string }
+  | { kind: 'project'; projectId: string; tab?: 'team' }
   | { kind: 'terminal'; terminalId: string }
-  | { kind: 'settings' }
+  | { kind: 'settings'; page?: 'team' | 'voice' }
   | { kind: 'presets' }
   | { kind: 'embed' }
   | { kind: 'transfer' }
@@ -340,6 +341,7 @@ export const useStore = create<Store>((set, get) => ({
         roblox: { ...DEFAULT_ROBLOX },
         notion: { ...DEFAULT_NOTION },
         discord: { ...DEFAULT_DISCORD },
+        team: { ...DEFAULT_TEAM },
         triage: { ...DEFAULT_TRIAGE, seen: [] }
       })
     })

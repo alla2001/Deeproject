@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { randomBytes } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { app } from 'electron'
@@ -559,6 +560,25 @@ function refuse(name: string, grants: Grants): string | null {
 let server: Server | null = null
 let port = 0
 let secret = ''
+
+/** Emits ('event', terminalId, payload) as sessions report their progress. */
+export const claudeHooks = new EventEmitter()
+
+/**
+ * Hooks for a session's settings, so it says when a prompt starts and ends.
+ * They post to this machine only; Claude carries on if nobody is listening.
+ */
+export function hookSettings(terminalId: string): Record<string, unknown> | null {
+  if (!mcpReady()) return null
+  const hook = {
+    type: 'http',
+    url: `http://127.0.0.1:${port}/hook/${encodeURIComponent(terminalId)}`,
+    headers: { Authorization: `Bearer ${secret}` },
+    timeout: 5
+  }
+  const events = ['UserPromptSubmit', 'Stop', 'StopFailure', 'Interrupt', 'SessionEnd']
+  return Object.fromEntries(events.map((name) => [name, [{ hooks: [hook] }]]))
+}
 
 export function mcpReady(): boolean {
   return server !== null && port > 0
@@ -1167,6 +1187,14 @@ async function onRequest(req: IncomingMessage, res: ServerResponse): Promise<voi
   const match = url.pathname.match(/^\/mcp\/([\w-]+)$/)
 
   const auth = req.headers.authorization ?? ''
+  const hook = url.pathname.match(/^\/hook\/([^/]+)$/)
+  if (hook && req.method === 'POST' && auth === `Bearer ${secret}`) {
+    const event = JSON.parse(await readBody(req)) as unknown
+    // An empty answer means "no opinion": the session is only being observed.
+    res.writeHead(200).end()
+    claudeHooks.emit('event', decodeURIComponent(hook[1]), event)
+    return
+  }
   if (!match || auth !== `Bearer ${secret}`) {
     res.writeHead(404, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({ error: 'not found' }))
@@ -1373,7 +1401,7 @@ export function hasIntegrations(projectId: string): boolean {
 }
 
 /** True when the command's first word invokes the Claude CLI. */
-function isClaudeCommand(command: string): boolean {
+export function isClaudeCommand(command: string): boolean {
   const first = command.trim().split(/\s+/)[0]?.toLowerCase() ?? ''
   const bare = first.replace(/^.*[\\/]/, '').replace(/\.(exe|cmd|bat|ps1)$/, '')
   return bare === 'claude'

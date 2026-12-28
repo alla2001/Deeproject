@@ -3,6 +3,8 @@ import { useStore } from '../state'
 import {
   launchPreset,
   openFilesPanel,
+  openHunterPanel,
+  openTeamPanel,
   openIdeasPanel,
   openInStudio,
   openNotionPanel,
@@ -157,6 +159,8 @@ export function CommandPalette(): JSX.Element | null {
         run: () => arrangePanels('stack')
       },
       { id: 'ideas', label: 'Game ideas', icon: '💡', run: () => openIdeasPanel() },
+      { id: 'hunter', label: 'Game Hunter', icon: '🎯', run: () => openHunterPanel() },
+      { id: 'team', label: 'Team', icon: '👥', run: () => openTeamPanel() },
       { id: 'watch', label: 'Watch a YouTube video', icon: '▶', run: () => openWatchPanel() },
       {
         id: 'embed',

@@ -1,0 +1,12 @@
+# The relay on its own, behind whatever already terminates HTTPS on the server.
+name: deeproject-relay
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:8790:8790"]
+    environment:
+      RELAY_CREATE_KEY: ${RELAY_CREATE_KEY:?set RELAY_CREATE_KEY in .env}
+    volumes: ["relay_data:/data"]
+volumes:
+  relay_data:
